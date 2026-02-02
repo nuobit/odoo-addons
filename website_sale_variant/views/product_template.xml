@@ -20,7 +20,7 @@
                 <field
                     name="button_is_published"
                     widget="website_redirect_button"
-                    attrs="{'invisible': [('sale_ok','=',False)]}"
+                    invisible="sale_ok == False"
                 />
             </xpath>
             <field name="website_sequence" position="before">
