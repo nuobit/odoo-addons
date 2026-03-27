@@ -76,7 +76,7 @@ class WooCommerceResPartnerImportMapper(Component):
             return {"type": "contact"}
         else:
             raise ValidationError(
-                _("Unknown address type '%s' for partner import." % address_type)
+                _("Unknown address type '{}' for partner import.").format(address_type)
             )
         # return {"type": record.get("type")}
 

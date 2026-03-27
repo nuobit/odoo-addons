@@ -1,6 +1,7 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
+
 from odoo import _
 from odoo.exceptions import ValidationError
 
@@ -98,7 +99,8 @@ class WooCommerceSaleOrderImporter(Component):
                 if product["id"] == 0:
                     raise ValidationError(
                         _(
-                            "The product '%s' in the order has been deleted on WooCommerce. "
+                            "The product '%s' in the order "
+                            "has been deleted on WooCommerce. "
                             "This order cannot be imported."
                         )
                         % product["name"]
@@ -108,7 +110,8 @@ class WooCommerceSaleOrderImporter(Component):
                 if product["id"] == 0 and product["parent_id"] == 0:
                     raise ValidationError(
                         _(
-                            "The product '%s' in the order has been deleted on WooCommerce. "
+                            "The product '%s' in the order "
+                            "has been deleted on WooCommerce. "
                             "This order cannot be imported."
                         )
                         % product["name"]
@@ -143,10 +146,8 @@ class WooCommerceSaleOrderImporter(Component):
         res = super()._must_skip(binding)
         if binding:
             return _(
-                "The Order %s is already imported "
-                "-> Update not allowed"
-                % self.binder_for().unwrap_binding(binding).display_name
-            )
+                "The Order {} is already imported " "-> Update not allowed"
+            ).format(binding.woocommerce_id)
         return res
 
 
