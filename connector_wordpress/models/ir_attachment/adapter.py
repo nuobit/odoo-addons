@@ -19,7 +19,7 @@ class WordPressIrAttachment(Component):
         # TODO: REVIEW: Check external_id_values, external_id and
         #  external_id_values["id] nullability
         external_id_values = self.binder_for().id2dict(external_id, in_field=False)
-        return self._exec("get", "media/%s" % external_id_values["id"])
+        return self._exec("get", f"media/{external_id_values['id']}")
 
     def search_read(self, domain=None):
         binder = self.binder_for()
@@ -28,7 +28,7 @@ class WordPressIrAttachment(Component):
         _, common_domain = self._extract_domain_clauses(domain, external_id_fields)
         external_id_values = binder.dict2id2dict(domain_dict, in_field=False)
         if external_id_values:
-            url = "media/%s" % external_id_values["id"]
+            url = f"media/{external_id_values['id']}"
         else:
             url = "media"
         return self._exec("get", url, domain=common_domain)
@@ -36,7 +36,7 @@ class WordPressIrAttachment(Component):
     def write(self, external_id, data):  # pylint: disable=W8106
         self._format_data(data)
         external_id_values = self.binder_for().id2dict(external_id, in_field=False)
-        return self._exec("put", "media/%s" % external_id_values["id"], data=data)
+        return self._exec("put", f"media/{external_id_values['id']}", data=data)
 
     def _format_data(self, data):
         # None is "no value" in Odoo. WordPress keeps a text it does not

@@ -48,7 +48,7 @@ class TestExportSeoMetaData(WordPressCase):
         response = Mock(ok=True, status_code=201, headers={})
         response.json.return_value = {
             "id": media_id,
-            "source_url": "https://shop.example.test/%s.png" % media_id,
+            "source_url": f"https://shop.example.test/{media_id}.png",
         }
         return response
 
@@ -72,8 +72,9 @@ class TestExportSeoMetaData(WordPressCase):
         self.assertEqual(
             kwargs["headers"],
             {
-                "content-disposition": "attachment; filename=%s.png"
-                % attachment.checksum,
+                "content-disposition": (
+                    f"attachment; filename={attachment.checksum}.png"
+                ),
                 "content-type": "image/png",
             },
         )
