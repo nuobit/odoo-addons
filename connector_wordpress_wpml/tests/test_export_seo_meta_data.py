@@ -7,10 +7,10 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from odoo.addons.component.tests.common import SavepointComponentCase
+from odoo.addons.component.tests.common import TransactionComponentCase
 
 
-class TestExportSeoMetaData(SavepointComponentCase):
+class TestExportSeoMetaData(TransactionComponentCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -40,7 +40,7 @@ class TestExportSeoMetaData(SavepointComponentCase):
         response = Mock(ok=True, status_code=200, headers={})
         response.json.return_value = {
             "id": media_id,
-            "source_url": "https://shop.example.test/%s.png" % media_id,
+            "source_url": f"https://shop.example.test/{media_id}.png",
         }
         return response
 
