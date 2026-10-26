@@ -27,3 +27,4 @@ from . import test_partner_binding
 from . import test_unticked_product_export
 from . import test_product_publication
 from . import test_product_enabled
+from . import test_product_variant_form
