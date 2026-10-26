@@ -50,8 +50,8 @@ class WooCommerceSaleOrderImportMapper(Component):
         external_id = binder.dict2id(record[dir_type], in_field=False)
         partner = binder.to_internal(external_id, unwrap=True)
         assert partner, (
-            "The %s block %s should have been imported in "
-            "SaleOrderImporter._import_dependencies" % (dir_type, external_id)
+            f"The {dir_type} block {external_id} should have been imported in "
+            "SaleOrderImporter._import_dependencies"
         )
         return partner
 
@@ -61,13 +61,7 @@ class WooCommerceSaleOrderImportMapper(Component):
     @mapping
     def billing(self, record):
         if record["billing"]:
-            binder = self.binder_for("woocommerce.res.partner")
-            external_id = binder.dict2id(record["billing"], in_field=False)
-            partner = binder.to_internal(external_id, unwrap=True)
-            assert partner, (
-                f"partner_id {external_id} should have been imported in "
-                "SaleOrderImporter._import_dependencies"
-            )
+            partner = self._get_billing_partner(record)
             if not partner.active:
                 raise ValidationError(
                     _(
