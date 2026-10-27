@@ -20,11 +20,15 @@ class StockPutawayRule(models.Model):
     ):
         picking_type_code = self.env.context.get("stock_picking_type_code", False)
         excluded_picking_types = self._excluded_picking_types()
-        # the matching rules come most specific first: the first one decides
-        if (
+        # all the rules are the destination's, since the only caller is
+        # stock.location._get_putaway_strategy; a view destination keeps them,
+        # as without a putaway it sends the line to its first internal location
+        exclusion_applies = (
             picking_type_code in excluded_picking_types
-            and self[:1].exclude_internal_operations
-        ):
+            and self.location_in_id.usage != "view"
+        )
+        # the matching rules come most specific first: the first one decides
+        if exclusion_applies and self[:1].exclude_internal_operations:
             return self.env["stock.location"]
         return super()._get_putaway_location(
             product, quantity, package, packaging, qty_by_location

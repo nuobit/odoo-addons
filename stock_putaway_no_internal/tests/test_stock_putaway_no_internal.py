@@ -293,3 +293,50 @@ class TestStockPutawayNoInternal(TransactionCase):
         picking.action_confirm()
         picking.action_assign()
         self.assertEqual(picking.move_line_ids.location_dest_id, other_shelf_location)
+
+    def test_internal_move_reserve_view_destination(self):
+        view_location = self.env["stock.location"].create(
+            {
+                "name": "Putaway View",
+                "usage": "view",
+                "location_id": self.warehouse.view_location_id.id,
+            }
+        )
+        # without a putaway, a view destination sends the line to its first
+        # internal location
+        self.env["stock.location"].create(
+            {"name": "First Shelf", "location_id": view_location.id}
+        )
+        second_shelf_location = self.env["stock.location"].create(
+            {"name": "Second Shelf", "location_id": view_location.id}
+        )
+        self.env["stock.putaway.rule"].create(
+            {
+                "category_id": self.category.id,
+                "location_in_id": view_location.id,
+                "location_out_id": second_shelf_location.id,
+                "exclude_internal_operations": True,
+            }
+        )
+        picking = self.env["stock.picking"].create(
+            {
+                "picking_type_id": self.warehouse.int_type_id.id,
+                "location_id": self.source_location.id,
+                "location_dest_id": view_location.id,
+                "move_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": self.product.name,
+                            "product_id": self.product.id,
+                            "product_uom": self.product.uom_id.id,
+                            "product_uom_qty": 1,
+                        },
+                    )
+                ],
+            }
+        )
+        picking.action_confirm()
+        picking.action_assign()
+        self.assertEqual(picking.move_line_ids.location_dest_id, second_shelf_location)
