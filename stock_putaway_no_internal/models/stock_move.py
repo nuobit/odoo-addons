@@ -5,6 +5,20 @@
 from odoo import api, models
 
 
+class StockMove(models.Model):
+    _inherit = "stock.move"
+
+    def _set_location_dest_id(self):
+        for picking_type, moves in self.grouped(
+            lambda move: move.picking_type_id or move.picking_id.picking_type_id
+        ).items():
+            super(
+                StockMove,
+                moves.with_context(stock_picking_type_code=picking_type.code),
+            )._set_location_dest_id()
+        return None
+
+
 class StockMoveLine(models.Model):
     _inherit = "stock.move.line"
 
