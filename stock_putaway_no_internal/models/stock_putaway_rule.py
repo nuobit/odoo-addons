@@ -30,6 +30,13 @@ class StockPutawayRule(models.Model):
         # the matching rules come most specific first: the first one decides
         if exclusion_applies and self[:1].exclude_internal_operations:
             return self.env["stock.location"]
-        return super()._get_putaway_location(
+        # a later rule only takes over when the earlier locations cannot take
+        # the product, and never one that excludes the operation
+        rules = (
+            self.filtered(lambda rule: not rule.exclude_internal_operations)
+            if exclusion_applies
+            else self
+        )
+        return super(StockPutawayRule, rules)._get_putaway_location(
             product, quantity, package, packaging, qty_by_location
         )

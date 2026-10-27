@@ -340,3 +340,50 @@ class TestStockPutawayNoInternal(TransactionCase):
         picking.action_confirm()
         picking.action_assign()
         self.assertEqual(picking.move_line_ids.location_dest_id, second_shelf_location)
+
+    def test_internal_move_reserve_first_rule_full(self):
+        storage_category = self.env["stock.storage.category"].create(
+            {"name": "Empty Only", "allow_new_product": "empty"}
+        )
+        full_shelf_location = self.env["stock.location"].create(
+            {
+                "name": "Full Shelf",
+                "location_id": self.stock_location.id,
+                "storage_category_id": storage_category.id,
+            }
+        )
+        # the storage category only takes a product into an empty location
+        self.env["stock.quant"]._update_available_quantity(
+            self.product, full_shelf_location, 1
+        )
+        self.putaway_rule.sequence = 10
+        self.env["stock.putaway.rule"].create(
+            {
+                "sequence": 5,
+                "category_id": self.category.id,
+                "location_in_id": self.stock_location.id,
+                "location_out_id": full_shelf_location.id,
+            }
+        )
+        picking = self.env["stock.picking"].create(
+            {
+                "picking_type_id": self.warehouse.int_type_id.id,
+                "location_id": self.source_location.id,
+                "location_dest_id": self.stock_location.id,
+                "move_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": self.product.name,
+                            "product_id": self.product.id,
+                            "product_uom": self.product.uom_id.id,
+                            "product_uom_qty": 1,
+                        },
+                    )
+                ],
+            }
+        )
+        picking.action_confirm()
+        picking.action_assign()
+        self.assertEqual(picking.move_line_ids.location_dest_id, self.stock_location)
