@@ -415,3 +415,53 @@ class TestStockPutawayNoInternal(TransactionCase):
         picking.action_assign()
         picking.location_dest_id = self.stock_location
         self.assertEqual(picking.move_line_ids.location_dest_id, self.stock_location)
+
+    def test_internal_and_incoming_pickings_reserve_together(self):
+        internal_picking = self.env["stock.picking"].create(
+            {
+                "picking_type_id": self.warehouse.int_type_id.id,
+                "location_id": self.source_location.id,
+                "location_dest_id": self.stock_location.id,
+                "move_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": self.product.name,
+                            "product_id": self.product.id,
+                            "product_uom": self.product.uom_id.id,
+                            "product_uom_qty": 1,
+                        },
+                    )
+                ],
+            }
+        )
+        incoming_picking = self.env["stock.picking"].create(
+            {
+                "picking_type_id": self.warehouse.in_type_id.id,
+                "location_id": self.supplier_location.id,
+                "location_dest_id": self.stock_location.id,
+                "move_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": self.product.name,
+                            "product_id": self.product.id,
+                            "product_uom": self.product.uom_id.id,
+                            "product_uom_qty": 1,
+                        },
+                    )
+                ],
+            }
+        )
+        # confirming both pickings at once reserves their moves together
+        pickings = internal_picking | incoming_picking
+        pickings.action_confirm()
+        pickings.action_assign()
+        self.assertEqual(
+            internal_picking.move_line_ids.location_dest_id, self.stock_location
+        )
+        self.assertEqual(
+            incoming_picking.move_line_ids.location_dest_id, self.shelf_location
+        )
