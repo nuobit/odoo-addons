@@ -533,6 +533,62 @@ class TestStockPutawayNoInternal(TransactionCase):
         picking.location_dest_id = self.stock_location
         self.assertEqual(picking.move_line_ids.location_dest_id, self.stock_location)
 
+    def test_incoming_picking_change_destination(self):
+        other_stock_location = self.env["stock.location"].create(
+            {"name": "Other Stock", "location_id": self.warehouse.view_location_id.id}
+        )
+        picking = self.env["stock.picking"].create(
+            {
+                "picking_type_id": self.warehouse.in_type_id.id,
+                "location_id": self.supplier_location.id,
+                "location_dest_id": other_stock_location.id,
+                "move_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": self.product.name,
+                            "product_id": self.product.id,
+                            "product_uom": self.product.uom_id.id,
+                            "product_uom_qty": 1,
+                        },
+                    )
+                ],
+            }
+        )
+        picking.action_confirm()
+        picking.action_assign()
+        picking.location_dest_id = self.stock_location
+        self.assertEqual(picking.move_line_ids.location_dest_id, self.shelf_location)
+
+    def test_move_with_other_type_than_picking_change_destination(self):
+        other_stock_location = self.env["stock.location"].create(
+            {"name": "Other Stock", "location_id": self.warehouse.view_location_id.id}
+        )
+        picking = self.env["stock.picking"].create(
+            {
+                "picking_type_id": self.warehouse.in_type_id.id,
+                "location_id": self.supplier_location.id,
+                "location_dest_id": other_stock_location.id,
+            }
+        )
+        move = self.env["stock.move"].create(
+            {
+                "name": self.product.name,
+                "picking_id": picking.id,
+                "picking_type_id": self.warehouse.int_type_id.id,
+                "product_id": self.product.id,
+                "product_uom": self.product.uom_id.id,
+                "product_uom_qty": 1,
+                "location_id": self.source_location.id,
+                "location_dest_id": other_stock_location.id,
+            }
+        )
+        picking.action_confirm()
+        picking.action_assign()
+        picking.location_dest_id = self.stock_location
+        self.assertEqual(move.move_line_ids.location_dest_id, self.stock_location)
+
     def test_internal_and_incoming_pickings_reserve_together(self):
         internal_picking = self.env["stock.picking"].create(
             {
