@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -39,7 +40,6 @@ class WooCommerceSaleOrderImporter(Component):
     def _get_partner_parent_domain(self, dir_type, value):
         name = value[dir_type].get("company") or value[dir_type].get("name")
         return [
-            ("company_type", "in", (False, "company")),
             ("child_ids", "!=", False),
             ("name", "=", name),
         ]
