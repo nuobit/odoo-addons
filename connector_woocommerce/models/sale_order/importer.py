@@ -90,7 +90,7 @@ class WooCommerceSaleOrderImporter(Component):
             )
         shipping = external_data.get("shipping")
         if shipping:
-            self._add_partner_parent("shipping", external_data)
+            shipping["parent"] = billing["parent"]
             self._import_dependency(
                 binder.dict2id(shipping, in_field=False),
                 "woocommerce.res.partner",

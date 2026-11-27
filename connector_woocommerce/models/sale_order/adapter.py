@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -48,7 +49,11 @@ class WooCommerceSaleOrderAdapter(Component):
             value["billing"]["customer_id"] = value["customer_id"]
 
     def _get_shipping(self, value, hash_fields):
-        if value.get("shipping"):
+        # WooCommerce's own test (WC_Order::has_shipping_address): an order has
+        # a delivery address when its shipping block has a street. An order
+        # without one (made in the shop's administration, or a cart of virtual
+        # products) comes with every field of the block empty
+        if value["shipping"]["address_1"] or value["shipping"]["address_2"]:
             value["shipping"]["type"] = "shipping"
             value["shipping"]["name"] = (
                 value["shipping"]["first_name"] + " " + value["shipping"]["last_name"]
