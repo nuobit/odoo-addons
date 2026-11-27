@@ -82,7 +82,8 @@ class WooCommerceBackend(models.Model):
         comodel_name="product.pricelist",
         check_company=True,
         help="Its rules give the sale prices exported to WooCommerce, and the "
-        "orders imported from WooCommerce get it as their pricelist.",
+        "orders imported from WooCommerce and the customers the import creates "
+        "get it as their pricelist.",
     )
     wordpress_backend_id = fields.Many2one(
         comodel_name="wordpress.backend",

@@ -97,3 +97,20 @@ class WooCommerceResPartnerImportMapper(Component):
     @mapping
     def company_type(self, record):
         return {"company_type": "company"} if record["type"] == "customer" else {}
+
+    def _get_sales_values(self, record):
+        """The sales values of a customer, which the shop does not have: the
+        backend's, and the payment mode of the order's method."""
+        return {
+            "property_product_pricelist": self.backend_record.discount_pricelist_id.id,
+            "customer_payment_mode_id": self.backend_record._get_payment_mode(
+                record["payment_method"]
+            ).id,
+        }
+
+    @mapping
+    def sales_values(self, record):
+        values = self._get_sales_values(record) if record["type"] == "customer" else {}
+        # A value the backend or the order does not have is left out, so the
+        # customer keeps the default Odoo gives it
+        return {field: value for field, value in values.items() if value}
