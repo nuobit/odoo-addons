@@ -8,3 +8,10 @@
   when the second buyer's VAT number starts with the same EU country code as
   the company's: Odoo then reads the customer's own address. The binding's key
   is to change.
+* A block whose address lost its binding is found again by the contact's own
+  address hash only when the block's company is its customer's name: the
+  contact's hash takes the customer's name where the block's takes the
+  company. That hash still reads «Mobile», while the import now writes the
+  checkout phone in «Phone»: such a block with a phone is not found either,
+  and the import creates another address. The binding's key and this hash are
+  to change together.
