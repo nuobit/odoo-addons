@@ -85,6 +85,33 @@ class WooCommerceBackend(models.Model):
         "orders imported from WooCommerce and the customers the import creates "
         "get it as their pricelist.",
     )
+    salesperson_id = fields.Many2one(
+        comodel_name="res.users",
+        check_company=True,
+        domain="[('share', '=', False), ('company_ids', 'in', [company_id])]",
+        help="The salesperson of the orders imported from WooCommerce and of "
+        "the customers the import creates.",
+    )
+
+    @api.constrains("salesperson_id")
+    def _check_salesperson_id(self):
+        for rec in self:
+            if rec.salesperson_id.share:
+                raise ValidationError(
+                    _(
+                        "The salesperson of the orders imported from WooCommerce "
+                        "must be an internal user; %s is not one."
+                    )
+                    % rec.salesperson_id.name
+                )
+
+    payment_term_id = fields.Many2one(
+        comodel_name="account.payment.term",
+        string="Payment Terms",
+        check_company=True,
+        help="The payment terms of the orders imported from WooCommerce and of "
+        "the customers the import creates.",
+    )
     wordpress_backend_id = fields.Many2one(
         comodel_name="wordpress.backend",
     )

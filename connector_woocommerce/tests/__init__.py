@@ -13,6 +13,8 @@ from . import test_reexport_blank_html
 from . import test_import_mapper_sale_order
 from . import test_product_taxes
 from . import test_backend_discount_pricelist
+from . import test_backend_salesperson
+from . import test_backend_payment_term
 from . import test_attribute_category_export_marking
 from . import test_product_export_marking
 from . import test_product_translation_marking
