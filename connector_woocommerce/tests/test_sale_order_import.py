@@ -10,6 +10,8 @@ from .common import WooCommerceSaleOrderImportCase
 
 class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
     def test_new_buyer_gets_a_customer_with_its_two_addresses(self):
+        self.backend.salesperson_id = self.salesperson
+        self.backend.payment_term_id = self.immediate_payment
         order = self._shop_order(
             30001,
             billing=self._address_block(
@@ -50,6 +52,8 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(customer.email, "buyer@example.com")
         self.assertEqual(customer.property_product_pricelist, self.discount_pricelist)
         self.assertEqual(customer.customer_payment_mode_id, self.card)
+        self.assertEqual(customer.user_id, self.salesperson)
+        self.assertEqual(customer.property_payment_term_id, self.immediate_payment)
         invoice_address = sale.partner_invoice_id
         self.assertEqual(invoice_address.parent_id, customer)
         self.assertEqual(invoice_address.type, "invoice")
@@ -67,8 +71,96 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(customer.child_ids, invoice_address | delivery_address)
         self.assertEqual(sale.payment_mode_id, self.card)
         self.assertEqual(sale.pricelist_id, self.discount_pricelist)
+        self.assertEqual(sale.user_id, self.salesperson)
+        self.assertEqual(sale.payment_term_id, self.immediate_payment)
         self.assertEqual(sale.client_order_ref, "WC-30001")
         self.assertEqual(sale.state, "sale")
+
+    def test_backend_without_salesperson_and_payment_terms_leaves_odoo_s(self):
+        thirty_days = self.env.ref("account.account_payment_term_30days")
+        self.env["ir.property"]._set_default(
+            "property_payment_term_id", "res.partner", thirty_days, self.env.company
+        )
+        # Defaults a user set: an empty backend value must not clear them
+        self.env["ir.default"].set("sale.order", "payment_term_id", thirty_days.id)
+        self.env["ir.default"].set("res.partner", "user_id", self.salesperson.id)
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.user_id, self.env.user)
+        self.assertEqual(sale.payment_term_id, thirty_days)
+        self.assertEqual(sale.partner_id.user_id, self.salesperson)
+        self.assertEqual(sale.partner_id.property_payment_term_id, thirty_days)
+
+    def test_backend_s_salesperson_brings_its_sales_team(self):
+        job_user_team = self.env["crm.team"].create(
+            {"name": "Job user's team", "sequence": 1000}
+        )
+        salesperson_team = self.env["crm.team"].create(
+            {"name": "WooCommerce salesperson's team", "sequence": 1000}
+        )
+        self.env.user.sale_team_id = job_user_team
+        self.salesperson.sale_team_id = salesperson_team
+        self.backend.salesperson_id = self.salesperson
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.user_id, self.salesperson)
+        self.assertEqual(sale.team_id, salesperson_team)
+
+    def test_backend_s_salesperson_without_a_team_leaves_the_order_s_team(self):
+        job_user_team = self.env["crm.team"].create(
+            {"name": "Job user's team", "sequence": 1000}
+        )
+        self.env.user.sale_team_id = job_user_team
+        # Odoo's last resort, the first sales team, is another team
+        self.assertNotEqual(self.env["crm.team"].search([], limit=1), job_user_team)
+        self.backend.salesperson_id = self.salesperson
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.user_id, self.salesperson)
+        self.assertEqual(sale.team_id, job_user_team)
+
+    def test_backend_s_salesperson_without_a_team_leaves_the_order_s_default_team(
+        self,
+    ):
+        self.env.user.sale_team_id = self.env["crm.team"].create(
+            {"name": "Job user's team", "sequence": 1000}
+        )
+        # This database gives every new order a team of its own choosing
+        web_team = self.env["crm.team"].create({"name": "Web team", "sequence": 1001})
+        self.env["ir.default"].set("sale.order", "team_id", web_team.id)
+        self.backend.salesperson_id = self.salesperson
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.user_id, self.salesperson)
+        self.assertEqual(sale.team_id, web_team)
 
     def test_buyer_without_another_delivery_address_gets_both_addresses(self):
         order = self._shop_order(

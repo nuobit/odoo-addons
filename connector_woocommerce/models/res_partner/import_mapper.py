@@ -102,6 +102,8 @@ class WooCommerceResPartnerImportMapper(Component):
         """The sales values of a customer, which the shop does not have: the
         backend's, and the payment mode of the order's method."""
         return {
+            "user_id": self.backend_record.salesperson_id.id,
+            "property_payment_term_id": self.backend_record.payment_term_id.id,
             "property_product_pricelist": self.backend_record.discount_pricelist_id.id,
             "customer_payment_mode_id": self.backend_record._get_payment_mode(
                 record["payment_method"]
