@@ -36,6 +36,27 @@ class WooCommerceResPartnerBinder(Component):
             domain.append(("child_ids", "!=", False))
         return domain
 
+    def _get_internal_record_alt(self, values):
+        partners = super()._get_internal_record_alt(values)
+        if len(partners) > 1:
+            labels = partners.fields_get(list(values), ["string"])
+            raise ValidationError(
+                _(
+                    "%(count)s contacts have the %(field)s %(value)s, which must "
+                    "belong to one contact only:"
+                )
+                % {
+                    "count": len(partners),
+                    "field": ", ".join(labels[field]["string"] for field in values),
+                    "value": ", ".join(values.values()),
+                }
+                + "".join(
+                    "\n- %s %s" % (partner.id, partner.display_name)
+                    for partner in partners.sorted("id")
+                )
+            )
+        return partners
+
     def _to_record_from_external_key(self, map_record):
         # The customer an order is billed to has no binding, so no alternate id:
         # its name finds it
@@ -43,11 +64,6 @@ class WooCommerceResPartnerBinder(Component):
             partner = self._get_internal_record_alt(
                 {"name": map_record.values(for_create=True)["name"]}
             )
-            if len(partner) > 1:
-                raise ValidationError(
-                    _("There are more than one parent partner with the same name %s")
-                    % map_record.source["name"]
-                )
         else:
             partner = super()._to_record_from_external_key(map_record)
         return partner
