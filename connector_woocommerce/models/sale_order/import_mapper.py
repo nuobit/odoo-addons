@@ -134,6 +134,41 @@ class WooCommerceSaleOrderImportMapper(Component):
             )
         return {"pricelist_id": pricelist.id}
 
+    def _get_salesperson_team(self, salesperson):
+        """The sales team Odoo gives an order when a person picks its
+        ``salesperson`` (``sale.order.onchange_user_id``): the salesperson's
+        own team, else the team the order gets by default."""
+        default_team = self.env["crm.team"].browse(
+            self.env["sale.order"].default_get(["team_id"])["team_id"]
+        )
+        return (
+            self.env["crm.team"]
+            .with_context(default_team_id=default_team.id)
+            ._get_default_team_id(user_id=salesperson.id)
+        )
+
+    # The backend's salesperson and payment terms are Odoo's choice, not shop
+    # data, so an update leaves them alone. Without them on the backend, the
+    # order keeps the ones Odoo gives it.
+    @only_create
+    @mapping
+    def salesperson(self, record):
+        salesperson = self.backend_record.salesperson_id
+        return (
+            {
+                "user_id": salesperson.id,
+                "team_id": self._get_salesperson_team(salesperson).id,
+            }
+            if salesperson
+            else {}
+        )
+
+    @only_create
+    @mapping
+    def payment_term(self, record):
+        payment_term = self.backend_record.payment_term_id
+        return {"payment_term_id": payment_term.id} if payment_term else {}
+
     @mapping
     def woocommerce_order_id(self, record):
         client_order_ref = (
