@@ -65,12 +65,21 @@ class WooCommerceSaleOrderAdapter(Component):
         else:
             value["shipping"] = None
 
+    def _get_customer(self, value):
+        # The contact both addresses hang from: who the order is billed to
+        return {
+            **value["billing"],
+            "type": "customer",
+            "payment_method": value["payment_method"],
+        }
+
     def _reorg_order_data(self, values):
         # reorganize data
         for value in values:
             hash_fields = self._get_hash_fields()
             self._get_billing(value, hash_fields)
             self._get_shipping(value, hash_fields)
+            value["customer"] = self._get_customer(value)
             if not value.get("products"):
                 value["products"] = []
             for item in value["line_items"]:

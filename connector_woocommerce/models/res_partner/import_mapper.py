@@ -16,7 +16,19 @@ class WooCommerceResPartnerImportMapper(Component):
 
     @mapping
     def name(self, record):
-        return {"name": record["name"]}
+        name = record["name"]
+        if record["type"] == "customer":
+            # TODO: REVIEW: slug for company name?
+            name = record["company"] or name
+            if not name:
+                raise ValidationError(
+                    _(
+                        "Cannot create the parent partner for %s: %s because neither "
+                        "company nor name is set."
+                    )
+                    % (record["type"], record)
+                )
+        return {"name": name}
 
     @mapping
     def parent_id(self, record):
@@ -41,6 +53,8 @@ class WooCommerceResPartnerImportMapper(Component):
             return {"type": "invoice"}
         elif address_type == "shipping":
             return {"type": "delivery"}
+        elif address_type == "customer":
+            return {"type": "contact"}
         else:
             raise ValidationError(
                 _("Unknown address type '%s' for partner import." % address_type)
@@ -79,3 +93,7 @@ class WooCommerceResPartnerImportMapper(Component):
     @mapping
     def phone(self, record):
         return {"phone": record.get("phone")}
+
+    @mapping
+    def company_type(self, record):
+        return {"company_type": "company"} if record["type"] == "customer" else {}
