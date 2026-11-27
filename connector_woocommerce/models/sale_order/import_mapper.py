@@ -42,15 +42,19 @@ class WooCommerceSaleOrderImportMapper(Component):
         ("line_items", "woocommerce_order_line_ids", "woocommerce.sale.order.line")
     ]
 
-    def _get_billing_partner(self, record):
+    def _get_block_partner(self, record, dir_type):
+        """The contact the ``dir_type`` block of ``record`` was imported as."""
         binder = self.binder_for("woocommerce.res.partner")
-        external_id = binder.dict2id(record["billing"], in_field=False)
+        external_id = binder.dict2id(record[dir_type], in_field=False)
         partner = binder.to_internal(external_id, unwrap=True)
         assert partner, (
-            "partner_id %s should have been imported in "
-            "SaleOrderImporter._import_dependencies" % external_id
+            "The %s block %s should have been imported in "
+            "SaleOrderImporter._import_dependencies" % (dir_type, external_id)
         )
         return partner
+
+    def _get_billing_partner(self, record):
+        return self._get_block_partner(record, "billing")
 
     @mapping
     def billing(self, record):
@@ -66,17 +70,28 @@ class WooCommerceSaleOrderImportMapper(Component):
                 "partner_invoice_id": partner.id,
             }
 
+    def _get_delivery_partner(self, record):
+        # An order without a delivery address goes to its invoice address
+        return self._get_block_partner(
+            record, "shipping" if record["shipping"] is not None else "billing"
+        )
+
     @mapping
     def shipping(self, record):
-        if record["shipping"]:
-            binder = self.binder_for("woocommerce.res.partner")
-            external_id = binder.dict2id(record["shipping"], in_field=False)
-            partner = binder.to_internal(external_id, unwrap=True)
-            assert partner, (
-                "partner_shipping_id %s should have been imported in "
-                "SaleOrderImporter._import_dependencies" % external_id
-            )
-            return {"partner_shipping_id": partner.id}
+        return {"partner_shipping_id": self._get_delivery_partner(record).id}
+
+    @only_create
+    @mapping
+    def fiscal_position(self, record):
+        # Odoo selects it when a user sets the order's partners, which a
+        # creation by code does not do: the import asks Odoo's own selection
+        # for the order's customer and its delivery address
+        invoice_address = self._get_billing_partner(record)
+        fiscal_position = self.env["account.fiscal.position"].get_fiscal_position(
+            (invoice_address.parent_id or invoice_address).id,
+            self._get_delivery_partner(record).id,
+        )
+        return {"fiscal_position_id": fiscal_position.id}
 
     @mapping
     def payment_method(self, record):

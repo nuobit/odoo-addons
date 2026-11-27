@@ -14,25 +14,17 @@ class TestImportMapperSaleOrder(WooCommerceCase):
         cls.usd = cls.env.ref("base.USD")
         (cls.eur | cls.usd).write({"active": True})
 
-    def _order_values(self, for_create=True, **record_values):
-        record = {
-            "id": 5001,
-            "billing": {},
-            "shipping": {},
-            "payment_method": "",
-            "currency": self.env.company.currency_id.name,
-            "customer_note": "",
-            "status": "processing",
-            "line_items": [],
-            **record_values,
-        }
-        with self.backend.work_on("woocommerce.sale.order") as work:
-            mapper = work.component(usage="import.mapper")
-            return mapper.map_record(record).values(for_create=for_create)
-
-    def _bound_billing(self, pricelist):
+    def _bound_billing(self, pricelist=None):
+        """A bound billing block whose customer has ``pricelist`` as its own;
+        without one, the customer gets the pricelist Odoo falls back to
+        (writing an empty pricelist would keep it in the cache instead)."""
         partner = self.env["res.partner"].create(
-            {"name": "WooCommerce customer", "property_product_pricelist": pricelist.id}
+            {
+                "name": "WooCommerce customer",
+                "property_product_pricelist": pricelist.id,
+            }
+            if pricelist is not None
+            else {"name": "WooCommerce customer"}
         )
         self.env["woocommerce.res.partner"].create(
             {
@@ -43,6 +35,24 @@ class TestImportMapperSaleOrder(WooCommerceCase):
             }
         )
         return {"type": "billing", "hash": "5001"}
+
+    def _order_values(self, for_create=True, billing=None, **record_values):
+        record = {
+            "id": 5001,
+            "billing": billing
+            if billing is not None
+            else self._bound_billing(self.other_pricelist),
+            "shipping": None,
+            "payment_method": "",
+            "currency": self.env.company.currency_id.name,
+            "customer_note": "",
+            "status": "processing",
+            "line_items": [],
+            **record_values,
+        }
+        with self.backend.work_on("woocommerce.sale.order") as work:
+            mapper = work.component(usage="import.mapper")
+            return mapper.map_record(record).values(for_create=for_create)
 
     def test_order_gets_the_discount_pricelist(self):
         self.assertEqual(
@@ -65,6 +75,12 @@ class TestImportMapperSaleOrder(WooCommerceCase):
     def test_order_update_keeps_its_pricelist(self):
         self.assertNotIn("pricelist_id", self._order_values(for_create=False))
 
+    def test_order_update_keeps_its_fiscal_position(self):
+        values = self._order_values(
+            for_create=False, billing=self._bound_billing(self.other_pricelist)
+        )
+        self.assertNotIn("fiscal_position_id", values)
+
     def test_order_update_keeps_its_salesperson_and_payment_terms(self):
         self.backend.salesperson_id = self.env.user
         self.backend.payment_term_id = self.env.ref(
@@ -79,6 +95,52 @@ class TestImportMapperSaleOrder(WooCommerceCase):
         values = self._order_values(billing=self._bound_billing(self.other_pricelist))
         self.assertEqual(values["pricelist_id"], self.other_pricelist.id)
 
+    def _archive_the_company_pricelists(self):
+        """Archive every pricelist the company can use. The shop module keeps
+        an active pricelist on every website, so the websites move to another
+        company that has a pricelist of its own."""
+        other_company = self.env["res.company"].create({"name": "Other company"})
+        self.env["website"].search([]).write({"company_id": other_company.id})
+        self.env["product.pricelist"].create(
+            {
+                "name": "Other company pricelist",
+                "company_id": other_company.id,
+                "website_id": False,
+                "selectable": True,
+            }
+        )
+        self.env["product.pricelist"].search(
+            [("company_id", "in", [self.env.company.id, False])]
+        ).write({"active": False})
+
+    def test_order_without_active_pricelist_gets_the_company_default_one(self):
+        self.backend.discount_pricelist_id = False
+        self._archive_the_company_pricelists()
+        self.env["ir.property"]._set_default(
+            "property_product_pricelist",
+            "res.partner",
+            self.other_pricelist,
+            self.env.company,
+        )
+        values = self._order_values(billing=self._bound_billing())
+        self.assertEqual(values["pricelist_id"], self.other_pricelist.id)
+
+    def test_order_without_any_pricelist_is_refused(self):
+        # With no active pricelist, Odoo still gives the customer the
+        # company's default one (the test above): only a company without
+        # that default leaves it none
+        self.backend.discount_pricelist_id = False
+        self._archive_the_company_pricelists()
+        self.env["ir.property"].search(
+            [
+                ("fields_id.model", "=", "res.partner"),
+                ("fields_id.name", "=", "property_product_pricelist"),
+                ("res_id", "=", False),
+            ]
+        ).unlink()
+        with self.assertRaisesRegex(ValidationError, "gets no pricelist"):
+            self._order_values(billing=self._bound_billing())
+
     def test_order_in_another_currency_than_its_pricelist_is_refused(self):
         self.discount_pricelist.currency_id = self.usd
         with self.assertRaisesRegex(ValidationError, "but its pricelist"):
@@ -91,8 +153,3 @@ class TestImportMapperSaleOrder(WooCommerceCase):
             self._order_values(
                 currency="EUR", billing=self._bound_billing(self.other_pricelist)
             )
-
-    def test_order_without_any_pricelist_is_refused(self):
-        self.backend.discount_pricelist_id = False
-        with self.assertRaisesRegex(ValidationError, "gets no pricelist"):
-            self._order_values()

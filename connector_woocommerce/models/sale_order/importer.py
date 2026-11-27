@@ -78,6 +78,15 @@ class WooCommerceSaleOrderImporter(Component):
                 sync_date,
                 external_data=shipping,
             )
+        if not known_customer:
+            # Odoo selects a fiscal position for each document, never for a
+            # contact: a new customer gets the one Odoo selects for its orders,
+            # now that its addresses exist
+            customer.property_account_position_id = self.env[
+                "account.fiscal.position"
+            ].get_fiscal_position(
+                customer.id, customer.address_get(["delivery"])["delivery"]
+            )
         # Products
         # We have done this so that a product can be linked with external id or sku
         #  without having to call the export dependency and thus avoid the write.
