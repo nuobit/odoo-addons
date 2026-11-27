@@ -38,19 +38,20 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         customer = sale.partner_id
         self.assertEqual(customer.name, "WooCommerce buyer")
         self.assertFalse(customer.parent_id)
+        self.assertEqual(customer.type, "contact")
         self.assertEqual(customer.company_type, "company")
-        # Odoo gives a contact with no address the one of its first child
         self.assertEqual(customer.street, "Carrer de Mallorca 1")
         self.assertEqual(customer.city, "Barcelona")
         self.assertEqual(customer.zip, "08001")
         self.assertEqual(customer.state_id, self.env.ref("base.state_es_b"))
         self.assertEqual(customer.country_id, self.env.ref("base.es"))
-        self.assertFalse(customer.phone)
+        self.assertEqual(customer.phone, "600000001")
         self.assertFalse(customer.mobile)
-        self.assertFalse(customer.email)
+        self.assertEqual(customer.email, "buyer@example.com")
         invoice_address = sale.partner_invoice_id
         self.assertEqual(invoice_address.parent_id, customer)
         self.assertEqual(invoice_address.type, "invoice")
+        self.assertEqual(invoice_address.company_type, "person")
         self.assertEqual(invoice_address.name, "WooCommerce buyer")
         self.assertEqual(invoice_address.email, "buyer@example.com")
         self.assertEqual(invoice_address.phone, "600000001")
@@ -140,6 +141,41 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(sale.partner_id, customer)
         self.assertEqual(sale.partner_invoice_id.parent_id, customer)
         self.assertEqual(sale.partner_shipping_id.parent_id, customer)
+
+    def test_contact_of_another_company_with_the_buyer_name_is_not_the_customer(
+        self,
+    ):
+        # The job, as this test, runs as a user no record rule limits
+        other_company = self.env["res.company"].create(
+            {"name": "WooCommerce group company"}
+        )
+        other = self.env["res.partner"].create(
+            {
+                "name": "WooCommerce buyer",
+                "company_id": other_company.id,
+                "child_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": "WooCommerce contact person",
+                            "company_id": other_company.id,
+                        },
+                    )
+                ],
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        customer = self._imported_order(order).partner_id
+        self.assertNotEqual(customer, other)
+        self.assertEqual(customer.name, "WooCommerce buyer")
 
     def test_contact_with_the_buyer_name_and_no_addresses_is_not_the_customer(self):
         namesake = self.env["res.partner"].create({"name": "WooCommerce buyer"})
