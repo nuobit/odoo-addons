@@ -47,16 +47,24 @@ class WooCommerceSaleOrderImporter(Component):
         # gets a new one. A shop order always has a billing block.
         binder = self.binder_for("woocommerce.res.partner")
         billing = external_data["billing"]
+        billing_id = binder.dict2id(billing, in_field=False)
+        # A bound billing block gives its customer: the contact its address
+        # hangs from, or the address itself when it hangs from none
+        address = binder.to_internal(billing_id, unwrap=True)
         customer_record = self.component(
             usage="import.mapper", model_name="woocommerce.res.partner"
         ).map_record(external_data["customer"])
-        known_customer = binder._to_record_from_external_key(customer_record)
+        known_customer = (
+            address.parent_id
+            or address
+            or binder._to_record_from_external_key(customer_record)
+        )
         customer = known_customer or self._create_partner_parent(
             customer_record.values(for_create=True)
         )
         billing["parent"] = customer.id
         self._import_dependency(
-            binder.dict2id(billing, in_field=False),
+            billing_id,
             "woocommerce.res.partner",
             sync_date,
             external_data=billing,
