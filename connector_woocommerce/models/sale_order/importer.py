@@ -37,57 +37,30 @@ class WooCommerceSaleOrderImporter(Component):
 
     _apply_on = "woocommerce.sale.order"
 
-    def _get_partner_parent_domain(self, dir_type, value):
-        name = value[dir_type].get("company") or value[dir_type].get("name")
-        return [
-            ("child_ids", "!=", False),
-            ("name", "=", name),
-        ]
-
-    def _additional_partner_parent_fields(self, value, dir_type):
-        return {}
-
-    def _add_partner_parent(self, dir_type, value):
-        # TODO: REVIEW: slug for company name?
-        domain = self._get_partner_parent_domain(dir_type, value)
-        parent = self.env["res.partner"].search(domain)
-        if not parent:
-            name = value[dir_type]["company"] or value[dir_type]["name"]
-            if not name:
-                raise ValidationError(
-                    _(
-                        "Cannot create the parent partner for %s: %s because neither "
-                        "company nor name is set."
-                    )
-                    % (dir_type, value)
-                )
-            parent = self.env["res.partner"].create(
-                {
-                    "name": name,
-                    "company_type": "company",
-                    **self._additional_partner_parent_fields(value, dir_type),
-                }
-            )
-        elif len(parent) > 1:
-            raise ValidationError(
-                _("There are more than one parent partner with the same name %s")
-                % value[dir_type]["name"]
-            )
-        value[dir_type]["parent"] = parent.id
+    def _create_partner_parent(self, values):
+        """Create the customer of an order with ``values``, the ones its import
+        mapper gives it."""
+        return self.env["res.partner"].create(values)
 
     def _import_dependencies(self, external_data, sync_date):
-        # Customer
+        # Customer: both addresses hang from it, and a buyer Odoo does not have
+        # gets a new one. A shop order always has a billing block.
         binder = self.binder_for("woocommerce.res.partner")
-        billing = external_data.get("billing")
-        if billing:
-            # TODO: dELETE only next line
-            self._add_partner_parent("billing", external_data)
-            self._import_dependency(
-                binder.dict2id(billing, in_field=False),
-                "woocommerce.res.partner",
-                sync_date,
-                external_data=billing,
-            )
+        billing = external_data["billing"]
+        customer_record = self.component(
+            usage="import.mapper", model_name="woocommerce.res.partner"
+        ).map_record(external_data["customer"])
+        known_customer = binder._to_record_from_external_key(customer_record)
+        customer = known_customer or self._create_partner_parent(
+            customer_record.values(for_create=True)
+        )
+        billing["parent"] = customer.id
+        self._import_dependency(
+            binder.dict2id(billing, in_field=False),
+            "woocommerce.res.partner",
+            sync_date,
+            external_data=billing,
+        )
         shipping = external_data.get("shipping")
         if shipping:
             shipping["parent"] = billing["parent"]
