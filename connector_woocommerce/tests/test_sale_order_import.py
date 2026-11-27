@@ -76,6 +76,221 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(sale.client_order_ref, "WC-30001")
         self.assertEqual(sale.state, "sale")
 
+    def test_new_buyer_gets_the_automatic_fiscal_position_of_its_country(self):
+        # The only automatic fiscal position is the test's
+        self.env["account.fiscal.position"].search([("auto_apply", "=", True)]).write(
+            {"auto_apply": False}
+        )
+        in_spain = self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce Spain",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.es").id,
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.partner_id.property_account_position_id, in_spain)
+        self.assertEqual(sale.fiscal_position_id, in_spain)
+
+    def test_new_buyer_where_no_fiscal_position_applies_gets_none(self):
+        # The only automatic fiscal position is France's
+        self.env["account.fiscal.position"].search([("auto_apply", "=", True)]).write(
+            {"auto_apply": False}
+        )
+        self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce France",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.fr").id,
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertFalse(sale.partner_id.property_account_position_id)
+        self.assertFalse(sale.fiscal_position_id)
+
+    def test_buyer_without_vat_billed_elsewhere_gets_its_delivery_country_s_position(
+        self,
+    ):
+        # Odoo reads the delivery address unless the company and the customer
+        # have VAT numbers of one EU country: a company with a Spanish one, as
+        # in production, and a buyer with none (this suite's orders carry no
+        # NIF); the NIF module's tests cover a buyer with a Spanish one
+        self.env.company.vat = "ESB12345674"
+        # The only automatic fiscal position is the test's, for Spain
+        self.env["account.fiscal.position"].search([("auto_apply", "=", True)]).write(
+            {"auto_apply": False}
+        )
+        in_spain = self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce Spain",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.es").id,
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce",
+                "buyer",
+                email="buyer@example.com",
+                address_1="Avinguda Meritxell 1",
+                city="Andorra la Vella",
+                state="",
+                postcode="AD500",
+                country="AD",
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.fiscal_position_id, in_spain)
+        self.assertEqual(sale.partner_id.property_account_position_id, in_spain)
+
+    def test_customer_fiscal_position_wins_on_its_order(self):
+        own = self.env["account.fiscal.position"].create({"name": "WooCommerce own"})
+        self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce Spain",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.es").id,
+            }
+        )
+        customer = self.env["res.partner"].create(
+            {
+                "name": "WooCommerce buyer",
+                "property_account_position_id": own.id,
+                "child_ids": [(0, 0, {"name": "WooCommerce contact person"})],
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.fiscal_position_id, own)
+        self.assertEqual(customer.property_account_position_id, own)
+
+    def test_order_of_a_customer_without_one_gets_its_delivery_fiscal_position(
+        self,
+    ):
+        # The only automatic fiscal positions are the test's
+        self.env["account.fiscal.position"].search([("auto_apply", "=", True)]).write(
+            {"auto_apply": False}
+        )
+        self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce Spain",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.es").id,
+            }
+        )
+        in_france = self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce France",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.fr").id,
+            }
+        )
+        customer = self.env["res.partner"].create(
+            {
+                "name": "WooCommerce buyer",
+                "child_ids": [(0, 0, {"name": "WooCommerce contact person"})],
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block(
+                "WooCommerce",
+                "buyer",
+                address_1="Rue de Rivoli 1",
+                city="Paris",
+                state="",
+                postcode="75001",
+                country="FR",
+            ),
+        )
+        self._import_order(order)
+        self.assertEqual(self._imported_order(order).fiscal_position_id, in_france)
+        # A customer the import finds keeps its own fiscal position, none here
+        self.assertFalse(customer.property_account_position_id)
+
+    def test_order_without_delivery_address_gets_its_invoice_address_s_position(
+        self,
+    ):
+        # The only automatic fiscal positions are the test's
+        self.env["account.fiscal.position"].search([("auto_apply", "=", True)]).write(
+            {"auto_apply": False}
+        )
+        in_spain = self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce Spain",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.es").id,
+            }
+        )
+        self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce France",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.fr").id,
+            }
+        )
+        self.env["res.partner"].create(
+            {
+                "name": "WooCommerce buyer",
+                "street": "Rue de Rivoli 1",
+                "city": "Paris",
+                "zip": "75001",
+                "country_id": self.env.ref("base.fr").id,
+                "child_ids": [(0, 0, {"name": "WooCommerce contact person"})],
+            }
+        )
+        # What the shop sends for an order without a delivery address
+        no_delivery_address = {
+            "first_name": "",
+            "last_name": "",
+            "company": "",
+            "address_1": "",
+            "address_2": "",
+            "city": "",
+            "state": "",
+            "postcode": "",
+            "country": "",
+            "phone": "",
+        }
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=no_delivery_address,
+        )
+        self._import_order(order)
+        self.assertEqual(self._imported_order(order).fiscal_position_id, in_spain)
+
     def test_backend_without_salesperson_and_payment_terms_leaves_odoo_s(self):
         thirty_days = self.env.ref("account.account_payment_term_30days")
         self.env["ir.property"]._set_default(
@@ -392,6 +607,52 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
             second_sale.partner_shipping_id.parent_id, first_sale.partner_id
         )
 
+    def test_orders_without_delivery_address_go_to_their_invoice_address(self):
+        # What the shop sends for an order without a delivery address (made in
+        # its administration, or a cart of virtual products): every field empty
+        no_delivery_address = {
+            "first_name": "",
+            "last_name": "",
+            "company": "",
+            "address_1": "",
+            "address_2": "",
+            "city": "",
+            "state": "",
+            "postcode": "",
+            "country": "",
+            "phone": "",
+        }
+        first_order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=no_delivery_address,
+        )
+        second_order = self._shop_order(
+            30002,
+            billing=self._address_block(
+                "WooCommerce", "other buyer", email="other.buyer@example.com"
+            ),
+            shipping=no_delivery_address,
+        )
+        contacts = self._all_contacts()
+        self._import_order(first_order)
+        self._import_order(second_order)
+        first_sale = self._imported_order(first_order)
+        second_sale = self._imported_order(second_order)
+        self.assertEqual(first_sale.partner_shipping_id, first_sale.partner_invoice_id)
+        self.assertEqual(
+            second_sale.partner_shipping_id, second_sale.partner_invoice_id
+        )
+        self.assertEqual(
+            self._all_contacts() - contacts,
+            first_sale.partner_id
+            | first_sale.partner_invoice_id
+            | second_sale.partner_id
+            | second_sale.partner_invoice_id,
+        )
+
     def test_delivery_address_on_its_second_line_only_is_a_delivery_address(self):
         order = self._shop_order(
             30001,
@@ -425,6 +686,52 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         second_sale = self._imported_order(second_order)
         self.assertEqual(second_sale.partner_id, invoice_address)
         self.assertEqual(second_sale.partner_shipping_id.parent_id, invoice_address)
+
+    def test_bound_address_without_parent_gives_its_order_its_fiscal_position(self):
+        # The only automatic fiscal position is the test's
+        self.env["account.fiscal.position"].search([("auto_apply", "=", True)]).write(
+            {"auto_apply": False}
+        )
+        in_spain = self.env["account.fiscal.position"].create(
+            {
+                "name": "WooCommerce Spain",
+                "auto_apply": True,
+                "country_id": self.env.ref("base.es").id,
+            }
+        )
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        first_order = self._shop_order(
+            30001, billing, self._address_block("WooCommerce", "buyer")
+        )
+        second_order = self._shop_order(
+            30002, billing, self._address_block("WooCommerce", "recipient")
+        )
+        self._import_order(first_order)
+        invoice_address = self._imported_order(first_order).partner_invoice_id
+        invoice_address.parent_id = False
+        self._import_order(second_order)
+        self.assertEqual(
+            self._imported_order(second_order).fiscal_position_id, in_spain
+        )
+
+    def test_new_customer_of_a_state_odoo_does_not_have_gets_the_rest_of_it(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce",
+                "buyer",
+                email="buyer@example.com",
+                city="Barcelona",
+                state="ZZ",
+                country="ES",
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        customer = self._imported_order(order).partner_id
+        self.assertFalse(customer.state_id)
+        self.assertEqual(customer.city, "Barcelona")
+        self.assertEqual(customer.country_id, self.env.ref("base.es"))
 
     def test_imported_order_is_not_imported_again(self):
         order = self._shop_order(
