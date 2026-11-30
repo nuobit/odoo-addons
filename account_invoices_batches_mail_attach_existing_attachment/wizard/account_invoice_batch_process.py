@@ -1,9 +1,10 @@
 # Copyright NuoBiT Solutions - Frank Cespedes <fcespedes@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 import logging
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 _logger = logging.getLogger(__name__)
 
@@ -15,16 +16,12 @@ class AccountInvoiceBatchProcess(models.TransientModel):
         string="E-mail (Attach documents)", default=True
     )
 
-    def prepare_invoices(self, invoices):
-        self.ensure_one()
-        res = super().prepare_invoices(invoices)
-
-        # email attachments
+    def _get_invoice_batch_email_sending_methods(self):
+        sending_methods = super()._get_invoice_batch_email_sending_methods()
         if self.invoice_batch_sending_email_attachments:
-            for inv in invoices.filtered(
-                lambda x: x.invoice_batch_sending_method == "emailattachments"
-                and not x.is_move_sent
-            ):
-                self.with_delay().send_email(inv.id)
+            sending_methods.append("emailattachments")
+        return sending_methods
 
-        return res
+    @api.depends("invoice_batch_sending_email_attachments")
+    def _compute_invoice_batch_without_email(self):
+        super()._compute_invoice_batch_without_email()
