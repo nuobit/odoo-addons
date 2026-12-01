@@ -1,8 +1,6 @@
 # Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from odoo import fields
-
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
 
@@ -40,14 +38,16 @@ class TestAccountInvoiceBatchesCommon(AccountTestInvoicingCommon):
 
     @classmethod
     def _create_invoice(cls, contact, sending_method="email", post=True):
-        invoice = cls.init_invoice(
-            "out_invoice",
-            partner=cls.customer,
-            invoice_date=fields.Date.from_string("2026-01-15"),
-            products=cls.product_a,
-        )
-        invoice.write(
+        # not init_invoice: its form sets the date, read-only on customer
+        # invoices when account_move_show_date_out_invoices is installed
+        invoice = cls.env["account.move"].create(
             {
+                "move_type": "out_invoice",
+                "partner_id": cls.customer.id,
+                "invoice_date": "2026-01-15",
+                "invoice_line_ids": [
+                    (0, 0, {"product_id": cls.product_a.id, "price_unit": 1000.0})
+                ],
                 "invoice_batch_id": cls.batch.id,
                 "invoice_batch_sending_method": sending_method,
                 "invoice_batch_email_partner_id": contact.id,
