@@ -1,11 +1,12 @@
 # Copyright NuoBiT Solutions, S.L. (<https://www.nuobit.com>)
 # Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 import base64
 import logging
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -50,6 +51,60 @@ class AccountInvoiceBatchProcess(models.TransientModel):
     invoice_batch_sending_unsignedfacturae = fields.Boolean(
         string="Factura-e unsigned", default=True
     )
+    invoice_batch_without_email = fields.Text(
+        string="Invoices that will not be sent by e-mail",
+        compute="_compute_invoice_batch_without_email",
+    )
+
+    def _get_invoice_batch_email_sending_methods(self):
+        self.ensure_one()
+        return ["email"] if self.invoice_batch_sending_email else []
+
+    def _get_invoice_batch_invoices(self):
+        context = self.env.context
+        model = context.get("active_model")
+        if model == "account.invoice.batch":
+            invoices = (
+                self.env[model]
+                .browse(context.get("active_ids"))
+                .mapped("unsent_invoice_ids")
+            )
+        elif model == "account.move":
+            invoices = (
+                self.env[model]
+                .browse(context.get("active_ids"))
+                .filtered(lambda x: x.invoice_batch_id and not x.is_move_sent)
+            )
+        else:
+            invoices = self.env["account.move"]
+        return invoices
+
+    @api.depends("invoice_batch_sending_email")
+    def _compute_invoice_batch_without_email(self):
+        for wizard in self:
+            email_sending_methods = wizard._get_invoice_batch_email_sending_methods()
+            invoices = wizard._get_invoice_batch_invoices().filtered(
+                lambda x: x.invoice_batch_sending_method in email_sending_methods
+                and x._get_invoice_batch_email_error() is not None
+            )
+            if invoices:
+                heading = _(
+                    "The following invoices will not be sent by e-mail, because "
+                    "their invoice batch contact is empty or has no e-mail address:"
+                )
+                lines = [
+                    "%s — %s"
+                    % (
+                        invoice.display_name,
+                        invoice.invoice_batch_email_partner_id.display_name
+                        if invoice.invoice_batch_email_partner_id
+                        else _("no contact"),
+                    )
+                    for invoice in invoices
+                ]
+                wizard.invoice_batch_without_email = "\n".join([heading] + lines)
+            else:
+                wizard.invoice_batch_without_email = False
 
     def send_facturae(self, move_id):
         inv = self.env["account.move"].browse(move_id)
@@ -78,15 +133,12 @@ class AccountInvoiceBatchProcess(models.TransientModel):
             )
             inv.is_move_sent = True
 
+    # The e-mail jobs queued before the job moved to the invoice still call
+    # this method: it can go once none of them is left.
     def send_email(self, move_id):
-        inv = self.env["account.move"].browse(move_id)
-        if not inv.is_move_sent:
-            inv.with_context(lang=inv.partner_id.lang).message_post_with_template(
-                self.invoice_batch_sending_email_template_id.id,
-                message_type="comment",
-                composition_mode="mass_mail",
-            )
-            inv.is_move_sent = True
+        self.env["account.move"].browse(move_id)._invoice_batch_send_email(
+            self.invoice_batch_sending_email_template_id
+        )
 
     def prepare_invoices(self, invoices):
         self.ensure_one()
@@ -113,12 +165,17 @@ class AccountInvoiceBatchProcess(models.TransientModel):
                 self.with_delay().send_facturae(inv.id)
 
         # email
-        if self.invoice_batch_sending_email:
-            for inv in invoices.filtered(
-                lambda x: x.invoice_batch_sending_method == "email"
-                and not x.is_move_sent
-            ):
-                self.with_delay().send_email(inv.id)
+        email_sending_methods = self._get_invoice_batch_email_sending_methods()
+        for inv in invoices.filtered(
+            lambda x: x.invoice_batch_sending_method in email_sending_methods
+            and not x.is_move_sent
+        ):
+            inv.with_delay(
+                description=_(
+                    "Send invoice %(invoice)s by batch e-mail",
+                    invoice=inv.display_name,
+                )
+            )._invoice_batch_send_email(self.invoice_batch_sending_email_template_id)
 
         # pdf
         if self.invoice_batch_sending_pdf:
@@ -132,22 +189,15 @@ class AccountInvoiceBatchProcess(models.TransientModel):
         model = context.get("active_model")
 
         active_objects = self.env[model].browse(context.get("active_ids"))
-        invoices_pdf = self.env["account.move"]
         if model == "account.invoice.batch":
             if not active_objects.mapped("unsent_invoice_ids"):
                 raise UserError(_("There's no invoices to process"))
-            for batch in active_objects:
-                invoices = batch.unsent_invoice_ids
-                invoices_pdf += self.prepare_invoices(invoices)
         elif model == "account.move":
             if not active_objects:
                 raise UserError(_("There's no invoices to process"))
-            invoices = active_objects.filtered(
-                lambda x: x.invoice_batch_id and not x.is_move_sent
-            )
-            invoices_pdf = self.prepare_invoices(invoices)
         else:
             raise UserError(_("Unexpected model '%s'" % model))
+        invoices_pdf = self.prepare_invoices(self._get_invoice_batch_invoices())
 
         if invoices_pdf:
             if not self.company_id.report_service_id:
