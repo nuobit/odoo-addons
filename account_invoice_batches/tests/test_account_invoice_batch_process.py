@@ -97,16 +97,18 @@ class TestAccountInvoiceBatchProcess(TestAccountInvoiceBatchesCommon, MockEmail)
         self.assertTrue(invoice.is_move_sent)
 
     def test_email_keeps_the_wizard_template_the_author_and_the_attachments(self):
+        terms = self.env["ir.attachment"].create(
+            {"name": "terms.txt", "raw": b"Payment terms"}
+        )
         invoice_template = self.env["mail.template"].create(
             {
-                "name": "Invoice batch e-mail with the invoice",
+                "name": "Invoice batch e-mail with the terms",
                 "model_id": self.env.ref("account.model_account_move").id,
                 "email_from": "invoicing@example.com",
                 "partner_to": "${object.invoice_batch_email_partner_id.id}",
                 "subject": "Your invoice ${object.name}",
-                "body_html": "<p>Your invoice is attached.</p>",
-                "report_template": self.env.ref("account.account_invoices").id,
-                "report_name": "${object.name.replace('/', '_')}",
+                "body_html": "<p>Our terms are attached.</p>",
+                "attachment_ids": [(6, 0, terms.ids)],
             }
         )
         self._create_invoice(self.contact)
@@ -121,12 +123,11 @@ class TestAccountInvoiceBatchProcess(TestAccountInvoiceBatchesCommon, MockEmail)
             wizard_form.save().process_invoices()
             with self.mock_mail_gateway():
                 trap.perform_enqueued_jobs()
-        # in tests, Odoo renders reports as HTML
         self.assertSentEmail(
             "invoicing@example.com",
             [self.contact],
             subject="Your invoice INV/2026/01/0001",
-            attachments_info=[{"name": "INV_2026_01_0001.html"}],
+            attachments_info=[{"name": "terms.txt", "raw": b"Payment terms"}],
         )
         self.assertEqual(self._new_mails.author_id, self.env.user.partner_id)
 
