@@ -8,7 +8,7 @@
     "website": "https://github.com/nuobit/odoo-addons",
     "author": "NuoBiT Solutions SL",
     "license": "AGPL-3",
-    "depends": ["privacy_consent", "auth_signup"],
+    "depends": ["privacy_consent", "auth_signup", "auth_signup_privacy_consent"],
     "data": [
         "views/signup_templates.xml",
         "views/privacy_activity_views.xml",
