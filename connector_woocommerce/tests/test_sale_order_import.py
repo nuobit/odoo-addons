@@ -3,6 +3,8 @@
 
 from unittest.mock import patch
 
+from odoo_test_helper import FakeModelLoader
+
 from odoo.exceptions import ValidationError
 
 from .common import WooCommerceSaleOrderImportCase
@@ -865,3 +867,72 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         order["payment_method"] = ""
         self._import_order(order)
         self.assertFalse(self._imported_order(order).payment_mode_id)
+
+
+class TestSaleOrderImportVatCheck(WooCommerceSaleOrderImportCase):
+    """Orders of a customer whose Tax ID a check of another module refuses,
+    that check invented here: the connector depends on no module with one."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.loader = FakeModelLoader(cls.env, cls.__module__)
+        cls.loader.backup_registry()
+        cls.addClassCleanup(cls.loader.restore_registry)
+        from .fake_models import ResPartner
+
+        cls.loader.update_registry((ResPartner,))
+
+    def test_found_customer_whose_vat_odoo_refuses_stops_the_import_naming_it(self):
+        customer = self.env["res.partner"].create(
+            {
+                "name": "WooCommerce buyer",
+                "country_id": self.env.ref("base.es").id,
+                "child_ids": [(0, 0, {"name": "WooCommerce contact person"})],
+            }
+        )
+        # A Tax ID without the code of the customer's country, which the check
+        # refuses, stored by a path that skips Odoo's checks, as a load by SQL
+        customer.flush()
+        self.env.cr.execute(
+            "UPDATE res_partner SET vat = %s WHERE id = %s", ("B12345674", customer.id)
+        )
+        customer.invalidate_cache(["vat"], customer.ids)
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(order)
+        self.assertEqual(
+            error.exception.args[0],
+            "Odoo refuses the Tax ID B12345674 of the customer %s WooCommerce buyer, "
+            "which it copies to each new address under the customer. Correct it on "
+            "the customer and import the order again." % customer.id,
+        )
+
+    def test_found_customer_whose_vat_odoo_accepts_gets_its_order_and_address(self):
+        # A Tax ID with the code of the customer's country, which the check accepts
+        customer = self.env["res.partner"].create(
+            {
+                "name": "WooCommerce buyer",
+                "country_id": self.env.ref("base.es").id,
+                "vat": "ESB12345674",
+                "child_ids": [(0, 0, {"name": "WooCommerce contact person"})],
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale_order = self._imported_order(order)
+        self.assertEqual(sale_order.partner_id, customer)
+        self.assertEqual(sale_order.partner_invoice_id.parent_id, customer)
+        self.assertEqual(sale_order.partner_invoice_id.vat, "ESB12345674")
