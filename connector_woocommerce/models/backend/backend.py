@@ -82,7 +82,35 @@ class WooCommerceBackend(models.Model):
         comodel_name="product.pricelist",
         check_company=True,
         help="Its rules give the sale prices exported to WooCommerce, and the "
-        "orders imported from WooCommerce get it as their pricelist.",
+        "orders imported from WooCommerce and the customers the import creates "
+        "get it as their pricelist.",
+    )
+    salesperson_id = fields.Many2one(
+        comodel_name="res.users",
+        check_company=True,
+        domain="[('share', '=', False), ('company_ids', 'in', [company_id])]",
+        help="The salesperson of the orders imported from WooCommerce and of "
+        "the customers the import creates.",
+    )
+
+    @api.constrains("salesperson_id")
+    def _check_salesperson_id(self):
+        for rec in self:
+            if rec.salesperson_id.share:
+                raise ValidationError(
+                    _(
+                        "The salesperson of the orders imported from WooCommerce "
+                        "must be an internal user; %s is not one."
+                    )
+                    % rec.salesperson_id.name
+                )
+
+    payment_term_id = fields.Many2one(
+        comodel_name="account.payment.term",
+        string="Payment Terms",
+        check_company=True,
+        help="The payment terms of the orders imported from WooCommerce and of "
+        "the customers the import creates.",
     )
     wordpress_backend_id = fields.Many2one(
         comodel_name="wordpress.backend",
@@ -293,3 +321,17 @@ class WooCommerceBackend(models.Model):
     def _scheduler_export_product_attachment(self):
         for backend in self.env[self._name].search([("state", "=", "validated")]):
             backend.export_product_attachment_since()
+
+    def _get_payment_mode(self, payment_method):
+        """The payment mode of the shop's ``payment_method``, none for an empty
+        one. A method the backend does not map is refused."""
+        self.ensure_one()
+        # The backend maps each shop payment method once at most (SQL unique)
+        payment_mode = self.payment_mode_ids.filtered(
+            lambda x: x.woocommerce_payment_mode == payment_method
+        ).payment_mode_id
+        if not payment_mode and payment_method:
+            raise ValidationError(
+                _("Payment method '%s' is not defined on backend") % payment_method
+            )
+        return payment_mode

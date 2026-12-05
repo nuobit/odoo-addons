@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -15,10 +16,41 @@ class WooCommerceResPartnerImportMapper(Component):
 
     @mapping
     def name(self, record):
-        return {"name": record["name"]}
+        name = record["name"]
+        if record["type"] == "customer":
+            # TODO: REVIEW: slug for company name?
+            name = record["company"] or name
+            if not name:
+                raise ValidationError(
+                    _(
+                        "Cannot create the parent partner for %s: %s because neither "
+                        "company nor name is set."
+                    )
+                    % (record["type"], record)
+                )
+        return {"name": name}
 
     @mapping
     def parent_id(self, record):
+        parent = self.env["res.partner"].browse(record.get("parent"))
+        # Odoo copies a customer's Tax ID to each new address under it and checks
+        # it there (base_vat, with the customer's country). One it refuses,
+        # stored before that check or by a path that skips it, stops the import
+        # here, naming the customer to correct rather than the address it creates
+        try:
+            self.env["res.partner"].new(
+                {"parent_id": parent.id, "vat": parent.vat}
+            )._validate_fields(["vat"])
+        except ValidationError:
+            raise ValidationError(
+                _(
+                    "Odoo refuses the Tax ID %(vat)s of the customer %(id)s "
+                    "%(name)s, which it copies to each new address under the "
+                    "customer. Correct it on the customer and import the order "
+                    "again."
+                )
+                % {"vat": parent.vat, "id": parent.id, "name": parent.display_name}
+            ) from None
         return {"parent_id": record.get("parent") or None}
 
     @mapping
@@ -40,6 +72,8 @@ class WooCommerceResPartnerImportMapper(Component):
             return {"type": "invoice"}
         elif address_type == "shipping":
             return {"type": "delivery"}
+        elif address_type == "customer":
+            return {"type": "contact"}
         else:
             raise ValidationError(
                 _("Unknown address type '%s' for partner import." % address_type)
@@ -76,5 +110,28 @@ class WooCommerceResPartnerImportMapper(Component):
         return {"email": record.get("email")}
 
     @mapping
-    def mobile(self, record):
-        return {"mobile": record.get("phone")}
+    def phone(self, record):
+        return {"phone": record.get("phone")}
+
+    @mapping
+    def company_type(self, record):
+        return {"company_type": "company"} if record["type"] == "customer" else {}
+
+    def _get_sales_values(self, record):
+        """The sales values of a customer, which the shop does not have: the
+        backend's, and the payment mode of the order's method."""
+        return {
+            "user_id": self.backend_record.salesperson_id.id,
+            "property_payment_term_id": self.backend_record.payment_term_id.id,
+            "property_product_pricelist": self.backend_record.discount_pricelist_id.id,
+            "customer_payment_mode_id": self.backend_record._get_payment_mode(
+                record["payment_method"]
+            ).id,
+        }
+
+    @mapping
+    def sales_values(self, record):
+        values = self._get_sales_values(record) if record["type"] == "customer" else {}
+        # A value the backend or the order does not have is left out, so the
+        # customer keeps the default Odoo gives it
+        return {field: value for field, value in values.items() if value}

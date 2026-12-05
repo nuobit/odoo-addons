@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -48,7 +49,11 @@ class WooCommerceSaleOrderAdapter(Component):
             value["billing"]["customer_id"] = value["customer_id"]
 
     def _get_shipping(self, value, hash_fields):
-        if value.get("shipping"):
+        # WooCommerce's own test (WC_Order::has_shipping_address): an order has
+        # a delivery address when its shipping block has a street. An order
+        # without one (made in the shop's administration, or a cart of virtual
+        # products) comes with every field of the block empty
+        if value["shipping"]["address_1"] or value["shipping"]["address_2"]:
             value["shipping"]["type"] = "shipping"
             value["shipping"]["name"] = (
                 value["shipping"]["first_name"] + " " + value["shipping"]["last_name"]
@@ -60,12 +65,21 @@ class WooCommerceSaleOrderAdapter(Component):
         else:
             value["shipping"] = None
 
+    def _get_customer(self, value):
+        # The contact both addresses hang from: who the order is billed to
+        return {
+            **value["billing"],
+            "type": "customer",
+            "payment_method": value["payment_method"],
+        }
+
     def _reorg_order_data(self, values):
         # reorganize data
         for value in values:
             hash_fields = self._get_hash_fields()
             self._get_billing(value, hash_fields)
             self._get_shipping(value, hash_fields)
+            value["customer"] = self._get_customer(value)
             if not value.get("products"):
                 value["products"] = []
             for item in value["line_items"]:
