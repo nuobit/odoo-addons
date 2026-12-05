@@ -32,6 +32,25 @@ class WooCommerceResPartnerImportMapper(Component):
 
     @mapping
     def parent_id(self, record):
+        parent = self.env["res.partner"].browse(record.get("parent"))
+        # Odoo copies a customer's Tax ID to each new address under it and checks
+        # it there (base_vat, with the customer's country). One it refuses,
+        # stored before that check or by a path that skips it, stops the import
+        # here, naming the customer to correct rather than the address it creates
+        try:
+            self.env["res.partner"].new(
+                {"parent_id": parent.id, "vat": parent.vat}
+            )._validate_fields(["vat"])
+        except ValidationError:
+            raise ValidationError(
+                _(
+                    "Odoo refuses the Tax ID %(vat)s of the customer %(id)s "
+                    "%(name)s, which it copies to each new address under the "
+                    "customer. Correct it on the customer and import the order "
+                    "again."
+                )
+                % {"vat": parent.vat, "id": parent.id, "name": parent.display_name}
+            ) from None
         return {"parent_id": record.get("parent") or None}
 
     @mapping
