@@ -15,3 +15,7 @@
   checkout phone in «Phone»: such a block with a phone is not found either,
   and the import creates another address. The binding's key and this hash are
   to change together.
+* A default value for *Woocommerce Enabled*, set by a user or passed in the
+  context by another module, ticks the new products created without a value
+  for the box, a duplicated one included: the box is otherwise ticked only by
+  hand.
