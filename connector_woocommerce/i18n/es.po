@@ -4577,6 +4577,18 @@ msgid ""
 msgstr ""
 
 #. module: connector_woocommerce
+#: code:addons/connector_woocommerce/models/product_template/product_template.py:0
+#, python-format
+msgid ""
+"The product '%s' is already in WooCommerce, so it must stay synchronized: to "
+"hide it in the shop, untick Published on the product, or on its variants if "
+"it has any."
+msgstr ""
+"El producto '%s' ya está en WooCommerce, así que debe seguir sincronizado: "
+"para ocultarlo en la tienda, desmarque Publicado en el producto, o en sus "
+"variantes si las tiene."
+
+#. module: connector_woocommerce
 #: model:ir.model.fields,help:connector_woocommerce.field_woocommerce_product_product__public_categ_ids
 #: model:ir.model.fields,help:connector_woocommerce.field_woocommerce_product_template__public_categ_ids
 msgid ""
