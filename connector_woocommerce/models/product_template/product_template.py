@@ -85,15 +85,23 @@ class ProductTemplate(models.Model):
     slug_name = fields.Char(
         translate=True,
     )
+    # Only the user ticks it, product by product: a copy starts unticked
     woocommerce_enabled = fields.Boolean(
-        compute="_compute_woocommerce_enabled",
-        store=True,
-        readonly=False,
+        copy=False,
     )
 
-    def _compute_woocommerce_enabled(self):
+    @api.constrains("woocommerce_enabled")
+    def _check_woocommerce_enabled(self):
         for rec in self:
-            rec.woocommerce_enabled = rec.is_published
+            if not rec.woocommerce_enabled and rec.woocommerce_bind_ids:
+                raise ValidationError(
+                    _(
+                        "The product '%s' is already in WooCommerce, so it must "
+                        "stay synchronized: to hide it in the shop, untick Published "
+                        "on the product, or on its variants if it has any."
+                    )
+                    % rec.display_name
+                )
 
     # The alternatives and the accessories sent to the shop with a product: only
     # those with the WooCommerce check, because the export buttons select only the

@@ -26,3 +26,4 @@ from . import test_resync
 from . import test_sale_order_import
 from . import test_partner_binding
 from . import test_product_publication
+from . import test_product_enabled

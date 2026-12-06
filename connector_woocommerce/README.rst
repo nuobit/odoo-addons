@@ -95,6 +95,18 @@ Known issues / Roadmap
   checkout phone in «Phone»: such a block with a phone is not found either,
   and the import creates another address. The binding's key and this hash are
   to change together.
+* A product whose *Woocommerce Enabled* box is unticked after an export's
+  batch has selected it and before its own export job runs is exported anyway:
+  the batch selects the products when it runs, and the product's job does not
+  check the box again. The product is then in WooCommerce with the box
+  unticked, which the box's lock otherwise prevents, and later exports skip it
+  until the box is ticked again. The form cannot tick it: on a product in
+  WooCommerce the box turns read-only as soon as it is ticked, so the tick is
+  not saved. An import of the box, or code, ticks it.
+* A default value for *Woocommerce Enabled*, set by a user or passed in the
+  context by another module, ticks the new products created without a value
+  for the box, a duplicated one included: the box is otherwise ticked only by
+  hand.
 
 Bug Tracker
 ===========
