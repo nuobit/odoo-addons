@@ -50,6 +50,49 @@ msgid "Shop"
 msgstr "Tienda"
 
 #. module: website_sale_variant
+#: code:addons/website_sale_variant/models/product_template.py:0
+#, python-format
+msgid ""
+"The product '%s' has variants, so it is published from them: tick "
+"Published on the variants you want to show and untick it on the others."
+msgstr ""
+"El producto '%s' tiene variantes, así que se publica desde ellas: marque "
+"Publicado en las variantes que quiera mostrar y desmárquelo en las demás."
+
+#. module: website_sale_variant
+#: code:addons/website_sale_variant/models/product_template.py:0
+#, python-format
+msgid ""
+"Product published and Visible on current website are the same box, and here "
+"they have different values. Give only one of them, or the same value to both."
+msgstr ""
+"Producto publicado y Visible en el sitio web actual son la misma casilla, y "
+"aquí llevan valores distintos. Deje solo una de las dos, o ponga el mismo "
+"valor en ambas."
+
+#. module: website_sale_variant
+#: code:addons/website_sale_variant/models/product.py:0
+#, python-format
+msgid "Archived products cannot be published. Unarchive first: %s"
+msgstr ""
+"Los productos archivados no se pueden publicar. Desarchive primero: %s"
+
+#. module: website_sale_variant
+#: code:addons/website_sale_variant/models/product.py:0
+#, python-format
+msgid "Archived variants cannot be published. Unarchive first: %s"
+msgstr ""
+"Las variantes archivadas no se pueden publicar. Desarchive primero: %s"
+
+#. module: website_sale_variant
+#: code:addons/website_sale_variant/models/product.py:0
+#, python-format
+msgid "Published products cannot be archived. Untick Published first on: %s"
+msgstr ""
+"Los productos publicados no se pueden archivar. Desmarque primero Publicado "
+"en: %s"
+
+#. module: website_sale_variant
 #: model_terms:ir.ui.view,arch_db:website_sale_variant.product_product_view_form_easy_inherit_website_sale
 msgid "eCommerce"
 msgstr "Comercio electrónico"

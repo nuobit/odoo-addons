@@ -33,6 +33,87 @@ Website Sale Variant
 .. contents::
    :local:
 
+Usage
+=====
+
+A product with variants (a product with attributes) is published from its
+variants:
+
+#. Tick *Published* in the *eCommerce* tab of each variant to show. The
+   product is published as soon as one of its active variants is.
+#. Untick it on each variant not to show. The product is unpublished once
+   none of its active variants is published.
+
+The product's own *Published* box, in its *eCommerce* tab, shows that state.
+It is read-only on the form, and an import or code that would change it is
+refused; the known issues name the cases that differ. Such a product starts
+unpublished, as its new variants do: creating it published is refused.
+
+The website gives the product's box a second name, *Visible on current
+website*. An import that gives both columns with different values is refused:
+give only one of them, or the same value to both.
+
+A product without variants is published from its own *Published* box, which
+publishes its single variant too, and the other way round. Created published,
+from its form, from its variant's form or by an import, it starts with its
+variant published.
+
+Nothing archived is published, and no archiving unpublishes anything: archiving
+a published product or variant is refused. Untick its *Published* first, on a
+product with variants on each published variant, as the message names them, and
+then archive it. The same holds when Odoo archives a variant by itself, such as
+one already sold whose attribute value is removed. While a product or a variant
+is archived, ticking *Published* on it is refused too, and so is moving a
+published variant to an archived product: unarchive it first.
+Unarchiving publishes nothing: tick *Published* again, on a product with
+variants on each variant to show.
+
+A variant added to a product later, and every variant of a duplicated
+product, starts unpublished.
+
+Odoo's own website reads only the product's box, so it offers every variant of
+a published product; a variant's own box is read by the modules that publish
+variants one by one, such as the WooCommerce connector.
+
+Known issues / Roadmap
+======================
+
+* A product with an attribute that creates its variants dynamically has no
+  variant until one is created, by an order or by the website's own pages, so
+  it cannot be published before: its *Published* box follows its variants, and
+  it has none. One published when the module is installed keeps its box until
+  its first variant is created.
+* Written without the active test (``active_test`` False in the context), a
+  product whose attribute lines are all archived counts as a product with
+  variants, so a change of its own *Published* box is refused: Odoo's own
+  variant generation reads the archived lines in that context too.
+* A default value set for the *Published* box of a product or of a variant,
+  by a user or passed in the context by another module, is not supported. The
+  product's own default publishes a new product created from the product's
+  form or model, with its variant; it refuses every new product with variants,
+  unless the variant's own default is ticked too, and it is not applied to a
+  product created from its variant. The variant's own default publishes a
+  product created from its variant and, when a user set it, every variant of a
+  new product with variants; it is not applied to a product without variants
+  created from the product's form or model. A value given under one of the two
+  names of the product's box, ``is_published`` and ``website_published``, can
+  lose to a default set under the other. The website's
+  ``_default_is_published`` is not read for a product: the product's box has
+  no default, so a module that overrides it publishes nothing.
+* One write on a variant that archives it and unticks the box of its product,
+  ``is_published`` or ``website_published``, instead of its own,
+  ``variant_is_published``, is refused as the archiving of a published product:
+  Odoo checks the archiving before it passes the product's box on to the
+  variant. Untick it first, and archive it then. An import of variants with
+  both columns is such a write.
+* Updating the module changes no record: a variant archived with *Published*
+  ticked before version 14.0.0.1.2 keeps it ticked, and so may the box of its
+  product when the product was archived too. While the variant keeps it, its
+  product cannot be archived; unarchiving the product publishes it again, and
+  unarchiving the variant alone leaves it ticked under a product that may show
+  unticked, or that stays archived when a write unarchives the variant. Untick
+  it by hand on the variant, archived or not.
+
 Bug Tracker
 ===========
 
