@@ -33,12 +33,6 @@ class TestProductExportMarking(WooCommerceCase):
             {"name": "Gallery image", "image_1920": self._image_data("red"), **values}
         )
 
-    @staticmethod
-    def _variant(template, value_name):
-        return template.product_variant_ids.filtered(
-            lambda v: v.product_template_attribute_value_ids.name == value_name
-        )
-
     # Simple products
 
     def test_website_name_change_marks_simple_template(self):
