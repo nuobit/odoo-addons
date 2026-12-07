@@ -170,6 +170,13 @@ class WooCommerceCase(SavepointComponentCase):
         )
         return template
 
+    @staticmethod
+    def _variant(template, value_name):
+        return template.product_variant_ids.filtered(
+            lambda v: v.product_template_attribute_value_ids.mapped("name")
+            == [value_name]
+        ).ensure_one()
+
     def _mapped_values(self, model_name, product):
         with self.backend.work_on(model_name) as work:
             mapper = work.component(usage="export.mapper")
