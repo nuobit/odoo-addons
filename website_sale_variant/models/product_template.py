@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 
 from odoo import api, fields, models
@@ -30,3 +31,13 @@ class ProductTemplate(models.Model):
     def _inverse_template_is_published(self):
         for rec in self:
             rec.product_variant_ids.variant_is_published = rec.is_published
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        templates = super().create(vals_list)
+        # A template created without attribute lines gets its variant after
+        # the inverse of is_published has run, so the variant gets it here
+        for template, vals in zip(templates, vals_list):
+            if "is_published" in vals:
+                template.product_variant_ids.variant_is_published = vals["is_published"]
+        return templates
