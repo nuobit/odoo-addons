@@ -28,7 +28,11 @@ class ResPartner(models.Model):
             vals.keys()
         ):
             for field in self._get_dependent_fields_oxigesti_pricelist_write_date():
-                if field in vals and vals[field] != self[field]:
+                # compare in the write format: vals holds a pricelist as an id
+                if field in vals and any(
+                    vals[field] != self._fields[field].convert_to_write(rec[field], rec)
+                    for rec in self
+                ):
                     vals["oxigesti_pricelist_write_date"] = fields.Datetime.now()
                     break
         return super().write(vals)
