@@ -1,0 +1,244 @@
+name: README digests
+
+on:
+  pull_request:
+    branches:
+      - "17.0*"
+  push:
+    branches:
+      - "17.0"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  readme-digests:
+    name: README digests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request's merge commit with its two parents: its base and its head.
+          fetch-depth: 2
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.10"
+      - name: Install PyYAML
+        run: pip install pyyaml
+      - name: Read the README hook's pin
+        id: hook
+        shell: python
+        run: |
+          import json
+          import os
+          import uuid
+
+          import yaml
+
+          HOOK_ID = "oca-gen-addon-readme"
+
+
+          def fail(message):
+              print(f"::error title=README digests::{message}")
+              raise SystemExit(1)
+
+
+          def set_output(name, value):
+              delimiter = f"ghadelimiter_{uuid.uuid4()}"
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write(f"{name}<<{delimiter}\n{value}\n{delimiter}\n")
+
+
+          with open(".pre-commit-config.yaml", encoding="utf-8") as config_file:
+              config = yaml.safe_load(config_file)
+          pins = [
+              (repo, hook)
+              for repo in config["repos"]
+              for hook in repo["hooks"]
+              if hook["id"] == HOOK_ID
+          ]
+          if not pins:
+              fail(
+                  f".pre-commit-config.yaml declares no {HOOK_ID} hook,"
+                  " so this check has no hook to follow."
+              )
+          elif len(pins) > 1:
+              fail(
+                  f".pre-commit-config.yaml declares the {HOOK_ID} hook {len(pins)} times;"
+                  " this check follows exactly one."
+              )
+          [(repo, hook)] = pins
+          # pre-commit gives a hook without args an empty list.
+          args = hook.get("args", [])
+          # The refresh runs the same hook without the option that keeps the old digest.
+          language = (
+              {"default_language_version": config["default_language_version"]}
+              if "default_language_version" in config
+              else {}
+          )
+          refresh = {
+              **language,
+              "repos": [
+                  {
+                      "repo": repo["repo"],
+                      "rev": repo["rev"],
+                      "hooks": [
+                          {**hook, "args": [a for a in args if a != "--keep-source-digest"]}
+                      ],
+                  }
+              ],
+          }
+          set_output("repo", repo["repo"])
+          set_output("rev", repo["rev"])
+          set_output("args", json.dumps(args))
+          set_output("refresh_config", yaml.safe_dump(refresh, sort_keys=False))
+      - name: Install maintainer-tools at the pinned rev
+        env:
+          HOOK_REPO: ${{ steps.hook.outputs.repo }}
+          HOOK_REV: ${{ steps.hook.outputs.rev }}
+        run: pip install "git+${HOOK_REPO}@${HOOK_REV}"
+      - name: Check the README digests
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HOOK_ARGS: ${{ steps.hook.outputs.args }}
+          HOOK_REV: ${{ steps.hook.outputs.rev }}
+          REFRESH_CONFIG: ${{ steps.hook.outputs.refresh_config }}
+        shell: python
+        run: |
+          import json
+          import os
+          import subprocess
+          from pathlib import PurePosixPath
+
+          EVENT_NAME = os.environ["EVENT_NAME"]
+          HOOK_ARGS = json.loads(os.environ["HOOK_ARGS"])
+          HOOK_REV = os.environ["HOOK_REV"]
+          REFRESH_CONFIG = os.environ["REFRESH_CONFIG"].rstrip("\n")
+          REFRESH_FILE = "/tmp/readme-digest-refresh.yaml"
+
+
+          def fail(message):
+              print(f"::error title=README digests::{message}")
+              raise SystemExit(1)
+
+
+          # The digest is the hook's own, computed by maintainer-tools at the pinned rev.
+          try:
+              from tools._hash import hash as source_digest
+              from tools.gen_addon_readme import (
+                  FRAGMENTS,
+                  FRAGMENTS_DIR,
+                  _source_digest_match,
+                  fragment_exists,
+                  gen_addon_readme,
+                  make_fragment_filename,
+              )
+              from tools.manifest import find_addons, get_manifest_path
+
+              parse_hook_args = gen_addon_readme.make_context
+          except (ImportError, AttributeError) as error:
+              fail(
+                  f"maintainer-tools at {HOOK_REV}, the rev .pre-commit-config.yaml pins for"
+                  f" oca-gen-addon-readme, lacks what this check uses: {error}."
+                  " Update the check to that rev's code."
+              )
+
+          params = parse_hook_args("oca-gen-addon-readme", HOOK_ARGS).params
+          if params["addons_dir"] is None or params["addon_dirs"]:
+              fail(
+                  "The oca-gen-addon-readme arguments in .pre-commit-config.yaml must give"
+                  " --addons-dir and no --addon-dir: this check looks only at the modules"
+                  " --addons-dir finds."
+              )
+          CONVERTS_FRAGMENTS = params["convert_fragments_to_markdown"]
+
+
+          def git(*args):
+              return subprocess.run(
+                  ["git", *args], check=True, capture_output=True, text=True
+              ).stdout
+
+
+          def changed_paths():
+              """The paths that differ between the pull request's merge commit and its base."""
+              parents = git("rev-list", "--parents", "--max-count=1", "HEAD").split()[1:]
+              if len(parents) != 2:
+                  fail(
+                      "HEAD is not the merge commit of a pull request (two parents: its base,"
+                      " then its head), so the check cannot tell which modules the pull"
+                      " request changes."
+                  )
+              # -z ends every path with a NUL; --no-renames lists a moved file at both paths.
+              names = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
+              return [PurePosixPath(name) for name in names.split("\0")[:-1]]
+
+
+          def holds_a_change(addon_dir, changed):
+              addon = PurePosixPath(os.path.normpath(addon_dir))
+              return any(path.is_relative_to(addon) for path in changed)
+
+
+          def has_rst_only_fragment(addon_dir):
+              return any(
+                  os.path.exists(make_fragment_filename(addon_dir, name, ".rst"))
+                  and not os.path.exists(make_fragment_filename(addon_dir, name, ".md"))
+                  for name in FRAGMENTS
+              )
+
+
+          def stale_reason(addon_dir):
+              """Why the hook would write ADDON_DIR a new digest; None when it would not."""
+              if CONVERTS_FRAGMENTS and has_rst_only_fragment(addon_dir):
+                  return "readme/ has .rst fragments, which the hook converts to Markdown"
+              digest = source_digest(
+                  get_manifest_path(addon_dir),
+                  os.path.join(addon_dir, FRAGMENTS_DIR),
+                  relative_to=addon_dir,
+              )
+              return (
+                  "README.rst does not carry the current source digest"
+                  if not _source_digest_match(os.path.join(addon_dir, "README.rst"), digest)
+                  else None
+              )
+
+
+          addons = sorted(
+              (addon_name, addon_dir)
+              for addon_name, addon_dir, _manifest in find_addons(params["addons_dir"])
+          )
+          if EVENT_NAME == "push":
+              looked_at = addons
+          elif EVENT_NAME == "pull_request":
+              changed = changed_paths()
+              looked_at = [
+                  (addon_name, addon_dir)
+                  for addon_name, addon_dir in addons
+                  if holds_a_change(addon_dir, changed)
+              ]
+          else:
+              fail(f"The check runs on pull_request and push events, not on {EVENT_NAME}.")
+          # A module without a DESCRIPTION fragment gets no README from the hook.
+          reasons = {
+              addon_name: stale_reason(addon_dir)
+              for addon_name, addon_dir in looked_at
+              if fragment_exists(addon_dir, "DESCRIPTION")
+          }
+          for addon_name, reason in reasons.items():
+              verdict = f"stale, {reason}" if reason is not None else "fresh"
+              print(f"{addon_name}: {verdict}")
+          stale = [addon_name for addon_name, reason in reasons.items() if reason is not None]
+          print(f"Modules checked: {len(reasons)}, stale: {len(stale)}.")
+          if stale:
+              print(
+                  f"\nTo refresh them, save these lines as {REFRESH_FILE}:\n\n"
+                  f"{REFRESH_CONFIG}\n\n"
+                  "then run, from the root of the repository:\n\n"
+                  f"pre-commit run -c {REFRESH_FILE} oca-gen-addon-readme --all-files\n\n"
+                  "and commit what it changes."
+              )
+              fail(f"Stale README digest: {', '.join(stale)}")
