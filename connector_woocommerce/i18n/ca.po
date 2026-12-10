@@ -4476,6 +4476,18 @@ msgstr ""
 "de descomptes."
 
 #. module: connector_woocommerce
+#: code:addons/connector_woocommerce/models/res_partner/import_mapper.py:0
+#, python-format
+msgid ""
+"The WooCommerce order %s has no company and no first or last name in its "
+"billing details: enter at least one of them on the order in WooCommerce and "
+"import the order again."
+msgstr ""
+"La comanda de WooCommerce %s no té ni empresa ni nom ni cognoms a les dades "
+"de facturació: ompliu-ne almenys un a la comanda de WooCommerce i torneu a "
+"importar la comanda."
+
+#. module: connector_woocommerce
 #: model:ir.model.fields,help:connector_woocommerce.field_woocommerce_sale_order__amount_delivery
 msgid "The amount without tax."
 msgstr ""

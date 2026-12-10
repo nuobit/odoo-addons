@@ -95,6 +95,10 @@ Known issues / Roadmap
   checkout phone in «Phone»: such a block with a phone is not found either,
   and the import creates another address. The binding's key and this hash are
   to change together.
+* A billing company made only of spaces counts as a company: the order's
+  customer gets those spaces as its name, even when the billing details have a
+  first or last name, and the import goes on. The company is to count as none,
+  as first and last names made only of spaces do.
 
 Bug Tracker
 ===========

@@ -4476,6 +4476,18 @@ msgstr ""
 " tarifa de descuentos."
 
 #. module: connector_woocommerce
+#: code:addons/connector_woocommerce/models/res_partner/import_mapper.py:0
+#, python-format
+msgid ""
+"The WooCommerce order %s has no company and no first or last name in its "
+"billing details: enter at least one of them on the order in WooCommerce and "
+"import the order again."
+msgstr ""
+"El pedido de WooCommerce %s no tiene ni empresa ni nombre ni apellidos en "
+"los datos de facturación: rellene al menos uno de ellos en el pedido de "
+"WooCommerce y vuelva a importar el pedido."
+
+#. module: connector_woocommerce
 #: model:ir.model.fields,help:connector_woocommerce.field_woocommerce_sale_order__amount_delivery
 msgid "The amount without tax."
 msgstr ""
