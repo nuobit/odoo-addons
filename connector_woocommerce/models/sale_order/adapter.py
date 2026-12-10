@@ -38,12 +38,16 @@ class WooCommerceSaleOrderAdapter(Component):
             "country",
         ]
 
+    def _get_block_name(self, block):
+        # The name a block's contact gets is the one its hash takes: both read
+        # it from here. A block with no first and no last name has none
+        names = [block["first_name"].strip(), block["last_name"].strip()]
+        return " ".join(name for name in names if name) or None
+
     def _get_billing(self, value, hash_fields):
         if value.get("billing"):
             value["billing"]["type"] = "billing"
-            value["billing"]["name"] = (
-                value["billing"]["first_name"] + " " + value["billing"]["last_name"]
-            )
+            value["billing"]["name"] = self._get_block_name(value["billing"])
             value["billing"]["hash"] = list2hash(
                 value["billing"].get(x) for x in hash_fields
             )
@@ -52,9 +56,7 @@ class WooCommerceSaleOrderAdapter(Component):
     def _get_shipping(self, value, hash_fields):
         if value.get("shipping"):
             value["shipping"]["type"] = "shipping"
-            value["shipping"]["name"] = (
-                value["shipping"]["first_name"] + " " + value["shipping"]["last_name"]
-            )
+            value["shipping"]["name"] = self._get_block_name(value["shipping"])
             value["shipping"]["hash"] = list2hash(
                 value["shipping"].get(x) for x in hash_fields
             )
