@@ -1,4 +1,5 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from unittest.mock import patch
@@ -6,6 +7,8 @@ from unittest.mock import patch
 from odoo_test_helper import FakeModelLoader
 
 from odoo.exceptions import ValidationError
+
+from odoo.addons.connector_extension.common.tools import list2hash
 
 from .common import WooCommerceSaleOrderImportCase
 
@@ -413,6 +416,73 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
             second_sale.partner_shipping_id, first_sale.partner_shipping_id
         )
 
+    def test_same_blocks_with_spaces_around_the_names_reuse_their_contacts(self):
+        first_order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        second_order = self._shop_order(
+            30002,
+            billing=self._address_block(
+                " WooCommerce ", " buyer ", email="buyer@example.com"
+            ),
+            shipping=self._address_block(" WooCommerce ", " buyer "),
+        )
+        self._import_order(first_order)
+        contacts = self._all_contacts()
+        self._import_order(second_order)
+        self.assertEqual(self._all_contacts(), contacts)
+        first_sale = self._imported_order(first_order)
+        second_sale = self._imported_order(second_order)
+        self.assertEqual(second_sale.partner_id, first_sale.partner_id)
+        self.assertEqual(second_sale.partner_invoice_id, first_sale.partner_invoice_id)
+        self.assertEqual(
+            second_sale.partner_shipping_id, first_sale.partner_shipping_id
+        )
+
+    def test_billing_bound_before_names_were_trimmed_is_found_by_its_block(self):
+        customer = self.env["res.partner"].create({"name": "WooCommerce customer"})
+        # The binding an import left before names were trimmed, with the hash of
+        # the billing block below: its first and last name with a space, and its
+        # other fields in the order the hash takes them
+        binding = self.env["woocommerce.res.partner"].create(
+            {
+                "backend_id": self.backend.id,
+                "woocommerce_address_type": "billing",
+                "woocommerce_address_hash": list2hash(
+                    [
+                        "WooCommerce buyer",
+                        "Carrer de Mallorca 1",
+                        "",
+                        "Barcelona",
+                        "08001",
+                        "buyer@example.com",
+                        "",
+                        "",
+                        "B",
+                        "ES",
+                    ]
+                ),
+                "name": "WooCommerce buyer",
+                "type": "invoice",
+                "parent_id": customer.id,
+            }
+        )
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.partner_invoice_id, binding.odoo_id)
+        self.assertEqual(sale.partner_id, customer)
+
     def test_billing_company_names_the_customer(self):
         order = self._shop_order(
             30001,
@@ -432,6 +502,68 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(sale.partner_invoice_id.name, "WooCommerce buyer")
         self.assertEqual(sale.partner_shipping_id.name, "WooCommerce buyer")
         self.assertEqual(sale.partner_shipping_id.parent_id, sale.partner_id)
+
+    def test_billing_company_without_names_gives_addresses_without_a_name(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "", "", company="WooCommerce company", email="buyer@example.com"
+            ),
+            shipping=self._address_block("", "", company="WooCommerce company"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.partner_id.name, "WooCommerce company")
+        self.assertFalse(sale.partner_invoice_id.name)
+        self.assertFalse(sale.partner_shipping_id.name)
+
+    def test_billing_without_company_or_names_stops_the_import_naming_the_order(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block("", "", email="buyer@example.com"),
+            shipping=self._address_block("WooCommerce", "recipient"),
+        )
+        contacts = self._all_contacts()
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(order)
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 30001 has no company and no first or last name "
+            "in its billing details: enter at least one of them on the order in "
+            "WooCommerce and import the order again.",
+        )
+        self.assertEqual(self._all_contacts(), contacts)
+        self.assertFalse(self._imported_order(order))
+
+    def test_billing_with_only_spaces_for_names_stops_the_import(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(" ", " ", email="buyer@example.com"),
+            shipping=self._address_block("WooCommerce", "recipient"),
+        )
+        contacts = self._all_contacts()
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(order)
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 30001 has no company and no first or last name "
+            "in its billing details: enter at least one of them on the order in "
+            "WooCommerce and import the order again.",
+        )
+        self.assertEqual(self._all_contacts(), contacts)
+        self.assertFalse(self._imported_order(order))
+
+    def test_first_or_last_name_alone_names_its_contact_without_a_space(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block("WooCommerce", "", email="buyer@example.com"),
+            shipping=self._address_block("", "recipient"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(sale.partner_id.name, "WooCommerce")
+        self.assertEqual(sale.partner_invoice_id.name, "WooCommerce")
+        self.assertEqual(sale.partner_shipping_id.name, "recipient")
 
     def test_contact_with_the_buyer_name_and_addresses_is_the_customer(self):
         customer = self.env["res.partner"].create(

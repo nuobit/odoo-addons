@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -37,12 +38,16 @@ class WooCommerceSaleOrderAdapter(Component):
             "country",
         ]
 
+    def _get_block_name(self, block):
+        # The name a block's contact gets is the one its hash takes: both read
+        # it from here. A block with no first and no last name has none
+        names = [block["first_name"].strip(), block["last_name"].strip()]
+        return " ".join(name for name in names if name) or None
+
     def _get_billing(self, value, hash_fields):
         if value.get("billing"):
             value["billing"]["type"] = "billing"
-            value["billing"]["name"] = (
-                value["billing"]["first_name"] + " " + value["billing"]["last_name"]
-            )
+            value["billing"]["name"] = self._get_block_name(value["billing"])
             value["billing"]["hash"] = list2hash(
                 value["billing"].get(x) for x in hash_fields
             )
@@ -55,9 +60,7 @@ class WooCommerceSaleOrderAdapter(Component):
         # products) comes with every field of the block empty
         if value["shipping"]["address_1"] or value["shipping"]["address_2"]:
             value["shipping"]["type"] = "shipping"
-            value["shipping"]["name"] = (
-                value["shipping"]["first_name"] + " " + value["shipping"]["last_name"]
-            )
+            value["shipping"]["name"] = self._get_block_name(value["shipping"])
             value["shipping"]["hash"] = list2hash(
                 value["shipping"].get(x) for x in hash_fields
             )
@@ -71,6 +74,7 @@ class WooCommerceSaleOrderAdapter(Component):
             **value["billing"],
             "type": "customer",
             "payment_method": value["payment_method"],
+            "order_id": value["id"],
         }
 
     def _reorg_order_data(self, values):

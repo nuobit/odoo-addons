@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -20,13 +21,15 @@ class WooCommerceResPartnerImportMapper(Component):
         if record["type"] == "customer":
             # TODO: REVIEW: slug for company name?
             name = record["company"] or name
-            if not name:
+            if name is None:
                 raise ValidationError(
                     _(
-                        "Cannot create the parent partner for %s: %s because neither "
-                        "company nor name is set."
+                        "The WooCommerce order %s has no company and no first or "
+                        "last name in its billing details: enter at least one of "
+                        "them on the order in WooCommerce and import the order "
+                        "again."
                     )
-                    % (record["type"], record)
+                    % record["order_id"]
                 )
         return {"name": name}
 

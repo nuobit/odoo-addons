@@ -449,6 +449,10 @@ company. That hash still reads «Mobile», while the import now writes the
 checkout phone in «Phone»: such a block with a phone is not found either,
 and the import creates another address. The binding’s key and this hash are
 to change together.</li>
+<li>A billing company made only of spaces counts as a company: the order’s
+customer gets those spaces as its name, even when the billing details have a
+first or last name, and the import goes on. The company is to count as none,
+as first and last names made only of spaces do.</li>
 </ul>
 </div>
 <div class="section" id="bug-tracker">
@@ -474,6 +478,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <li><a class="reference external" href="https://www.nuobit.com">NuoBiT</a>:<ul>
 <li>Kilian Niubo &lt;<a class="reference external" href="mailto:kniubo&#64;nuobit.com">kniubo&#64;nuobit.com</a>&gt;</li>
 <li>Eric Antones &lt;<a class="reference external" href="mailto:eantones&#64;nuobit.com">eantones&#64;nuobit.com</a>&gt;</li>
+<li>Deniz Gallo &lt;<a class="reference external" href="mailto:dgallo&#64;nuobit.com">dgallo&#64;nuobit.com</a>&gt;</li>
 </ul>
 </li>
 </ul>
