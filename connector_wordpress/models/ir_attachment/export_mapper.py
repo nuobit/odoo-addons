@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 import os
@@ -40,4 +41,8 @@ class WordPressIrAttachmentExportMapper(Component):
 
     @mapping
     def seo_meta_data(self, record):
-        return record._get_seo_meta_data()
+        # An empty text is no value: None. Every key is kept, so that an update
+        # clears its text; the adapter writes None the way WordPress expects it
+        return {
+            key: value or None for key, value in record._get_seo_meta_data().items()
+        }
