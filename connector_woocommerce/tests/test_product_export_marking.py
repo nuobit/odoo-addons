@@ -33,12 +33,6 @@ class TestProductExportMarking(WooCommerceCase):
             {"name": "Gallery image", "image_1920": self._image_data("red"), **values}
         )
 
-    @staticmethod
-    def _variant(template, value_name):
-        return template.product_variant_ids.filtered(
-            lambda v: v.product_template_attribute_value_ids.name == value_name
-        )
-
     # Simple products
 
     def test_website_name_change_marks_simple_template(self):
@@ -239,3 +233,30 @@ class TestProductExportMarking(WooCommerceCase):
         self.clock.tick(timedelta(seconds=1))
         large.active = False
         self.assert_touched(large)
+
+    def test_publishing_a_variant_marks_it(self):
+        template = self._create_variable_template()
+        small = self._variant(template, "Small")
+        self._remember_write_dates(template)
+        self.clock.tick(timedelta(seconds=1))
+        small.variant_is_published = True
+        self.assert_touched(small)
+
+    def test_publishing_a_second_variant_marks_it(self):
+        template = self._create_variable_template()
+        self._variant(template, "Small").variant_is_published = True
+        large = self._variant(template, "Large")
+        self._remember_write_dates(template)
+        self.clock.tick(timedelta(seconds=1))
+        large.variant_is_published = True
+        self.assert_touched(large)
+
+    def test_unpublishing_a_variant_of_a_published_template_marks_it(self):
+        template = self._create_variable_template()
+        small = self._variant(template, "Small")
+        small.variant_is_published = True
+        self._variant(template, "Large").variant_is_published = True
+        self._remember_write_dates(template)
+        self.clock.tick(timedelta(seconds=1))
+        small.variant_is_published = False
+        self.assert_touched(small)

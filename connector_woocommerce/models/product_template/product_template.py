@@ -85,26 +85,23 @@ class ProductTemplate(models.Model):
     slug_name = fields.Char(
         translate=True,
     )
-    # is_published = fields.Boolean(
-    #     string="Product published",
-    #     compute="_compute_template_is_published",
-    #     inverse="_inverse_template_is_published",
-    #     store=True,
-    #     readonly=False,
-    # )
-    # button_is_published = fields.Boolean(
-    #     string="Button product published",
-    #     related="is_published",
-    # )
+    # Only the user ticks it, product by product: a copy starts unticked
     woocommerce_enabled = fields.Boolean(
-        compute="_compute_woocommerce_enabled",
-        store=True,
-        readonly=False,
+        copy=False,
     )
 
-    def _compute_woocommerce_enabled(self):
+    @api.constrains("woocommerce_enabled")
+    def _check_woocommerce_enabled(self):
         for rec in self:
-            rec.woocommerce_enabled = rec.is_published
+            if not rec.woocommerce_enabled and rec.woocommerce_bind_ids:
+                raise ValidationError(
+                    _(
+                        "The product '%s' is already in WooCommerce, so it must "
+                        "stay synchronized: to hide it in the shop, untick Published "
+                        "on the product, or on its variants if it has any."
+                    )
+                    % rec.display_name
+                )
 
     # The alternatives and the accessories sent to the shop with a product: only
     # those with the WooCommerce check, because the export buttons select only the
@@ -134,18 +131,6 @@ class ProductTemplate(models.Model):
             rec.woocommerce_accessory_product_ids = rec.accessory_product_ids.filtered(
                 "woocommerce_enabled"
             )
-
-    @api.depends("product_variant_ids.variant_is_published")
-    def _compute_template_is_published(self):
-        for rec in self:
-            published_variants = rec._origin.product_variant_ids.filtered(
-                lambda x: x.variant_is_published
-            )
-            rec.is_published = bool(published_variants)
-
-    def _inverse_template_is_published(self):
-        for rec in self:
-            rec.product_variant_ids.variant_is_published = rec.is_published
 
     inventory_availability = fields.Selection(
         compute="_compute_inventory_availability",

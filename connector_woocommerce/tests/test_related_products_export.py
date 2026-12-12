@@ -85,8 +85,11 @@ class TestRelatedProductsExport(WooCommerceCase):
     def test_upsells_list_only_the_alternatives_with_the_check(self):
         sold = self._create_template("Alternative sold in the shop", 2001)
         # Already in the shop: sent before the check was required
-        not_sold = self._create_template("Alternative not sold in the shop", 2002)
+        not_sold = self._create_template("Alternative not sold in the shop")
         not_sold.woocommerce_enabled = False
+        self.env["woocommerce.product.template"].create(
+            self._template_binding_values(not_sold, 2002)
+        )
         self.template.alternative_product_ids = sold | not_sold
         payload = self._export_payload(
             "woocommerce.product.template", self.template, [1001]
@@ -95,8 +98,11 @@ class TestRelatedProductsExport(WooCommerceCase):
 
     def test_upsells_are_emptied_when_no_alternative_has_the_check(self):
         # Already in the shop: sent before the check was required
-        not_sold = self._create_template("Alternative not sold in the shop", 2002)
+        not_sold = self._create_template("Alternative not sold in the shop")
         not_sold.woocommerce_enabled = False
+        self.env["woocommerce.product.template"].create(
+            self._template_binding_values(not_sold, 2002)
+        )
         self.template.alternative_product_ids = not_sold
         payload = self._export_payload(
             "woocommerce.product.template", self.template, [1001]
@@ -123,8 +129,11 @@ class TestRelatedProductsExport(WooCommerceCase):
     def test_cross_sells_list_only_the_accessories_with_the_check(self):
         sold = self._create_template("Accessory sold in the shop", 2003)
         # Already in the shop: sent before the check was required
-        not_sold = self._create_template("Accessory not sold in the shop", 2004)
+        not_sold = self._create_template("Accessory not sold in the shop")
         not_sold.woocommerce_enabled = False
+        self.env["woocommerce.product.template"].create(
+            self._template_binding_values(not_sold, 2004)
+        )
         self.template.accessory_product_ids = (
             sold.product_variant_id | not_sold.product_variant_id
         )
@@ -135,8 +144,11 @@ class TestRelatedProductsExport(WooCommerceCase):
 
     def test_cross_sells_are_emptied_when_no_accessory_has_the_check(self):
         # Already in the shop: sent before the check was required
-        not_sold = self._create_template("Accessory not sold in the shop", 2004)
+        not_sold = self._create_template("Accessory not sold in the shop")
         not_sold.woocommerce_enabled = False
+        self.env["woocommerce.product.template"].create(
+            self._template_binding_values(not_sold, 2004)
+        )
         self.template.accessory_product_ids = not_sold.product_variant_id
         payload = self._export_payload(
             "woocommerce.product.template", self.template, [1001]
