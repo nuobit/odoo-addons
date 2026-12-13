@@ -113,10 +113,11 @@ class ProductTemplate(models.Model):
             ProductTemplate,
             self.with_context(website_sale_variant_template_creation=True),
         ).create(vals_list)
-        # The products returned leave the key behind, and nothing else
+        # The products returned leave the key behind, and nothing else; only a
+        # whole context can drop a key, so the copy without it replaces it
         context = dict(templates.env.context)
         context.pop("website_sale_variant_template_creation", None)
-        return templates.with_context(context)
+        return templates.with_context(context)  # pylint: disable=context-overridden
 
     def write(self, vals):
         self._check_one_published_value(vals)
