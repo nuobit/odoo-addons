@@ -35,6 +35,10 @@ class WooCommerceProductTemplateExporter(Component):
 
     _apply_on = "woocommerce.product.template"
 
+    def _has_to_skip(self, relation):
+        # The batch selected the product when it ran: unticked since, it is not sent
+        return super()._has_to_skip(relation) or not relation.woocommerce_enabled
+
     def _export_dependencies(self, relation):
         for category in relation.public_categ_ids:
             self._export_dependency(category, "woocommerce.product.public.category")

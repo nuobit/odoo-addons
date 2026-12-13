@@ -35,6 +35,14 @@ class WooCommerceProductProductExporter(Component):
 
     _apply_on = "woocommerce.product.product"
 
+    def _has_to_skip(self, relation):
+        # The batch selected the variant when it ran: its product unticked since,
+        # it is not sent
+        return (
+            super()._has_to_skip(relation)
+            or not relation.product_tmpl_id.woocommerce_enabled
+        )
+
     def _export_dependencies(self, relation):
         # In the case of a woocommerce simple product (Product template with one variant)
         # we need to export the dependencies of the product template because
