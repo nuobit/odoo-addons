@@ -1265,7 +1265,7 @@ class TestProductPublication(SavepointCase):
         self._variant(template, "S").variant_is_published = True
         variant_m = self._variant(template, "M")
         variant_l = self._variant(template, "L")
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertTrue(variant_m.variant_is_published)
         self.assertTrue(variant_l.variant_is_published)
 
@@ -1276,12 +1276,12 @@ class TestProductPublication(SavepointCase):
         self._variant(template, "S").variant_is_published = True
         variant_l = self._variant(template, "L")
         variant_l.action_archive()
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertFalse(variant_l.variant_is_published)
 
     def test_install_leaves_the_variants_of_an_unpublished_template_unpublished(self):
         template = self._create_template_with_sizes()
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertFalse(self._variant(template, "S").variant_is_published)
         self.assertFalse(self._variant(template, "M").variant_is_published)
         self.assertFalse(self._variant(template, "L").variant_is_published)
@@ -1300,7 +1300,7 @@ class TestProductPublication(SavepointCase):
             (template.id,),
         )
         template.invalidate_cache(["is_published"])
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertFalse(template.is_published)
         self.assertFalse(variant.variant_is_published)
 
@@ -1332,7 +1332,7 @@ class TestProductPublication(SavepointCase):
             (template.id,),
         )
         template.invalidate_cache(["is_published"])
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertFalse(variant_s.variant_is_published)
         self.assertFalse(template.is_published)
 
@@ -1351,7 +1351,7 @@ class TestProductPublication(SavepointCase):
             (template.id,),
         )
         template.invalidate_cache(["is_published"])
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertTrue(template.active)
         self.assertFalse(template.is_published)
         self.assertFalse(variant.variant_is_published)
@@ -1385,7 +1385,7 @@ class TestProductPublication(SavepointCase):
             (template.id,),
         )
         template.invalidate_cache(["is_published"])
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertTrue(template.is_published)
 
     def test_install_unpublishes_an_archived_template_with_no_variant_yet(self):
@@ -1400,7 +1400,7 @@ class TestProductPublication(SavepointCase):
             (template.id,),
         )
         template.invalidate_cache(["is_published"])
-        post_init_hook(self.env.cr, self.registry)
+        post_init_hook(self.env)
         self.assertFalse(template.is_published)
 
     # A product with no variant at all
