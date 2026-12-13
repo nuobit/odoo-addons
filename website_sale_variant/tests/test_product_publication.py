@@ -4,13 +4,13 @@
 from unittest.mock import patch
 
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests.common import Form, SavepointCase
+from odoo.tests import Form, TransactionCase
 
 from ..hooks import post_init_hook
 from ..models.product_template import ProductTemplate
 
 
-class TestProductPublication(SavepointCase):
+class TestProductPublication(TransactionCase):
     # Each form that saves a product without variants fills its internal
     # reference: product_default_code_mandatory, which CI installs with every
     # module of the repository, makes it required on those forms
@@ -59,7 +59,7 @@ class TestProductPublication(SavepointCase):
         form = Form(template, view="product.product_template_only_form_view")
         self.assertFalse(form.is_published)
         with self.assertRaisesRegex(
-            AssertionError, "can't write on readonly field is_published"
+            AssertionError, "can't write on readonly field 'is_published'"
         ):
             form.is_published = True
 
@@ -139,12 +139,12 @@ class TestProductPublication(SavepointCase):
         variant_s.action_archive()
         # A variant archived before version 14.0.0.1.2 can hold Published: that
         # state is written straight into the database
-        variant_s.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_product SET variant_is_published = true WHERE id = %s",
             (variant_s.id,),
         )
-        variant_s.invalidate_cache(["variant_is_published"])
+        variant_s.invalidate_recordset(["variant_is_published"])
         variant_m.variant_is_published = True
         self.assertTrue(template.is_published)
         variant_m.variant_is_published = False
@@ -157,17 +157,17 @@ class TestProductPublication(SavepointCase):
         variant_s.action_archive()
         # A variant archived before version 14.0.0.1.2 can hold Published: that
         # state is written straight into the database
-        variant_s.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_product SET variant_is_published = true WHERE id = %s",
             (variant_s.id,),
         )
-        variant_s.invalidate_cache(["variant_is_published"])
+        variant_s.invalidate_recordset(["variant_is_published"])
         self.assertFalse(template.is_published)
         variant_s.action_unarchive()
         self.assertTrue(template.is_published)
 
-    def test_variant_that_kept_its_published_is_not_unarchived_under_an_archived_template(
+    def test_kept_published_variant_is_not_unarchived_under_an_archived_template(
         self,
     ):
         template = self._create_template_with_sizes()
@@ -175,12 +175,12 @@ class TestProductPublication(SavepointCase):
         template.action_archive()
         # A variant archived before version 14.0.0.1.2 can hold Published: that
         # state is written straight into the database
-        variant_s.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_product SET variant_is_published = true WHERE id = %s",
             (variant_s.id,),
         )
-        variant_s.invalidate_cache(["variant_is_published"])
+        variant_s.invalidate_recordset(["variant_is_published"])
         with self.assertRaises(ValidationError) as error:
             variant_s.write({"active": True})
         self.assertEqual(
@@ -298,21 +298,10 @@ class TestProductPublication(SavepointCase):
 
     def test_active_variant_of_an_archived_template_refuses_publishing(self):
         template = self._create_template_with_sizes()
-        template.action_archive()
-        # Odoo unarchives the variants of an archived product whose attributes
-        # are edited, and leaves the product archived
-        template.write(
-            {
-                "attribute_line_ids": [
-                    (
-                        1,
-                        template.attribute_line_ids.id,
-                        {"value_ids": [(4, self.size_xl.id)]},
-                    )
-                ]
-            }
-        )
         variant_s = self._variant(template, "S")
+        template.action_archive()
+        # A write unarchives the variant alone and leaves its product archived
+        variant_s.write({"active": True})
         self.assertTrue(variant_s.active)
         self.assertFalse(template.active)
         with self.assertRaises(ValidationError) as error:
@@ -327,21 +316,10 @@ class TestProductPublication(SavepointCase):
         self,
     ):
         template = self._create_template_with_sizes()
-        template.action_archive()
-        # Odoo unarchives the variants of an archived product whose attributes
-        # are edited, and leaves the product archived
-        template.write(
-            {
-                "attribute_line_ids": [
-                    (
-                        1,
-                        template.attribute_line_ids.id,
-                        {"value_ids": [(4, self.size_xl.id)]},
-                    )
-                ]
-            }
-        )
         variant_s = self._variant(template, "S")
+        template.action_archive()
+        # A write unarchives the variant alone and leaves its product archived
+        variant_s.write({"active": True})
         self.assertTrue(variant_s.active)
         # Such a row of an import archives nothing: the product is what to unarchive
         with self.assertRaises(ValidationError) as error:
@@ -1044,7 +1022,7 @@ class TestProductPublication(SavepointCase):
         )
         form = Form(template, view="product.product_template_only_form_view")
         with self.assertRaisesRegex(
-            AssertionError, "can't write on readonly field is_published"
+            AssertionError, "can't write on readonly field 'is_published'"
         ):
             form.is_published = False
 
@@ -1294,12 +1272,12 @@ class TestProductPublication(SavepointCase):
         template.action_archive()
         # Before the install the website keeps Published on an archived
         # product: that state is written straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         post_init_hook(self.env)
         self.assertFalse(template.is_published)
         self.assertFalse(variant.variant_is_published)
@@ -1308,30 +1286,19 @@ class TestProductPublication(SavepointCase):
         self,
     ):
         template = self._create_template_with_sizes()
-        template.action_archive()
-        # Odoo unarchives the variants of an archived product whose attributes
-        # are edited, and leaves the product archived
-        template.write(
-            {
-                "attribute_line_ids": [
-                    (
-                        1,
-                        template.attribute_line_ids.id,
-                        {"value_ids": [(4, self.size_xl.id)]},
-                    )
-                ]
-            }
-        )
         variant_s = self._variant(template, "S")
+        template.action_archive()
+        # A write unarchives the variant alone and leaves its product archived
+        variant_s.write({"active": True})
         self.assertTrue(variant_s.active)
         # Before the install the website keeps Published on an archived
         # product: that state is written straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         post_init_hook(self.env)
         self.assertFalse(variant_s.variant_is_published)
         self.assertFalse(template.is_published)
@@ -1345,12 +1312,12 @@ class TestProductPublication(SavepointCase):
         variant.write({"active": False})
         # Before the install the website keeps Published on such a product:
         # that state is written straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         post_init_hook(self.env)
         self.assertTrue(template.active)
         self.assertFalse(template.is_published)
@@ -1379,12 +1346,12 @@ class TestProductPublication(SavepointCase):
         self.assertFalse(template.with_context(active_test=False).product_variant_ids)
         # Before the install the website keeps Published on such a product:
         # that state is written straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         post_init_hook(self.env)
         self.assertTrue(template.is_published)
 
@@ -1394,12 +1361,12 @@ class TestProductPublication(SavepointCase):
         self.assertFalse(template.with_context(active_test=False).product_variant_ids)
         # Before the install the website keeps Published on an archived
         # product: that state is written straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         post_init_hook(self.env)
         self.assertFalse(template.is_published)
 
@@ -1409,12 +1376,12 @@ class TestProductPublication(SavepointCase):
         template = self._create_template_with_colors_made_on_demand()
         # The install keeps Published on such a product: that state is written
         # straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         with self.assertRaises(ValidationError) as error:
             template.action_archive()
         self.assertEqual(
@@ -1429,12 +1396,12 @@ class TestProductPublication(SavepointCase):
         template = self._create_template_with_colors_made_on_demand()
         # The install keeps Published on such a product: that state is written
         # straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         template.is_published = False
         template.action_archive()
         self.assertFalse(template.active)
@@ -1462,12 +1429,12 @@ class TestProductPublication(SavepointCase):
         template = self._create_template_with_colors_made_on_demand()
         # The install keeps Published on such a product: that state is written
         # straight into the database
-        template.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_template SET is_published = true WHERE id = %s",
             (template.id,),
         )
-        template.invalidate_cache(["is_published"])
+        template.invalidate_recordset(["is_published"])
         # An exported row gives the product's archiving, unchanged
         result = self.env["product.template"].load(
             [".id", "active"], [[str(template.id), "True"]]
