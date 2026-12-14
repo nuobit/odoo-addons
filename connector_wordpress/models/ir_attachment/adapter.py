@@ -1,4 +1,5 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 from odoo.addons.component.core import Component
@@ -11,6 +12,7 @@ class WordPressIrAttachment(Component):
     _apply_on = "wordpress.ir.attachment"
 
     def create(self, data):  # pylint: disable=W8106
+        self._format_data(data)
         return self._exec("post", "media", data=data)
 
     def read(self, external_id):  # pylint: disable=W8106
@@ -32,5 +34,18 @@ class WordPressIrAttachment(Component):
         return self._exec("get", url, domain=common_domain)
 
     def write(self, external_id, data):  # pylint: disable=W8106
+        self._format_data(data)
         external_id_values = self.binder_for().id2dict(external_id, in_field=False)
         return self._exec("put", "media/%s" % external_id_values["id"], data=data)
+
+    def _format_data(self, data):
+        # None is "no value" in Odoo. WordPress keeps a text it does not
+        # receive and takes "" as no value: an upload gets its default title
+        # and no alt text, and an update clears them
+        self._convert_format(
+            data,
+            {
+                "/title": lambda x: x if x is not None else "",
+                "/alt_text": lambda x: x if x is not None else "",
+            },
+        )
