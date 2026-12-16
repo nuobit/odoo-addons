@@ -500,3 +500,89 @@ class WooCommerceSaleOrderImportCase(WooCommerceCase):
 
     def _all_contacts(self):
         return self.env["res.partner"].with_context(active_test=False).search([])
+
+
+class WooCommerceSaleOrderConcurrentImportCase(WooCommerceSaleOrderImportCase):
+    """Order imports in transactions of their own, as jobs that run at the same
+    time. They commit on a backend of their own, and what they commit is
+    deleted after each test. A test writes nothing in its own environment: the
+    environments of every cursor share one cache and one list of pending
+    writes, which a commit on another cursor would write there."""
+
+    def setUp(self):
+        super().setUp()
+        with self.registry.cursor() as cr:
+            env = self.env(cr=cr)
+            self.committed_card_id = (
+                env["account.payment.mode"]
+                .create(
+                    {
+                        "name": "WooCommerce committed card",
+                        "bank_account_link": "variable",
+                        "payment_method_id": env.ref(
+                            "account.account_payment_method_manual_in"
+                        ).id,
+                    }
+                )
+                .id
+            )
+            self.committed_backend_id = (
+                env["woocommerce.backend"]
+                .create(
+                    {
+                        "name": "WooCommerce committed backend",
+                        "url": "http://127.0.0.1:1",
+                        "consumer_key": "ck_test",
+                        "consumer_secret": "cs_test",
+                        "lang_ids": [(6, 0, env.ref("base.lang_en").ids)],
+                        "language_id": env.ref("base.lang_en").id,
+                        "client_order_ref_prefix": "WC",
+                        "stock_location_ids": [
+                            (6, 0, env.ref("stock.stock_location_stock").ids)
+                        ],
+                        "payment_mode_ids": [
+                            (
+                                0,
+                                0,
+                                {
+                                    "woocommerce_payment_mode": "redsys",
+                                    "payment_mode_id": self.committed_card_id,
+                                },
+                            )
+                        ],
+                    }
+                )
+                .id
+            )
+        self.addCleanup(self._delete_committed_records)
+
+    def _delete_committed_records(self):
+        """Delete what the test committed: the contacts imported on its backend,
+        the addresses and the customers they hang from, then the backend and its
+        payment mode."""
+        with self.registry.cursor() as cr:
+            env = self.env(cr=cr)
+            addresses = (
+                env["woocommerce.res.partner"]
+                .with_context(active_test=False)
+                .search([("backend_id", "=", self.committed_backend_id)])
+                .odoo_id
+            )
+            (addresses | addresses.parent_id).unlink()
+            env["woocommerce.backend"].browse(self.committed_backend_id).unlink()
+            env["account.payment.mode"].browse(self.committed_card_id).unlink()
+
+    def _import_order_contacts(self, env, order):
+        """Import the customer and the addresses of ``order`` in ``env``, as its
+        job does before the order itself, the shop's API answering with it."""
+        backend = env["woocommerce.backend"].browse(self.committed_backend_id)
+        with backend.work_on("woocommerce.sale.order") as work:
+            adapter = work.component(usage="backend.adapter")
+            with patch.object(
+                type(adapter),
+                "_exec",
+                side_effect=lambda *args, **kwargs: [copy.deepcopy(order)],
+            ):
+                external_data = adapter.read([order["id"]])
+            importer = work.component(usage="record.direct.importer")
+            importer._import_dependencies(external_data, fields.Datetime.now())

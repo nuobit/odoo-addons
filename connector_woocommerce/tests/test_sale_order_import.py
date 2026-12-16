@@ -5,10 +5,14 @@
 from unittest.mock import patch
 
 from odoo_test_helper import FakeModelLoader
+from psycopg2 import OperationalError, errorcodes
 
 from odoo.exceptions import ValidationError
 
-from .common import WooCommerceSaleOrderImportCase
+from .common import (
+    WooCommerceSaleOrderConcurrentImportCase,
+    WooCommerceSaleOrderImportCase,
+)
 
 
 class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
@@ -1090,3 +1094,64 @@ class TestSaleOrderImportVatCheck(WooCommerceSaleOrderImportCase):
         self.assertEqual(sale_order.partner_id, customer)
         self.assertEqual(sale_order.partner_invoice_id.parent_id, customer)
         self.assertEqual(sale_order.partner_invoice_id.vat, "ESB12345674")
+
+
+class TestSaleOrderConcurrentImport(WooCommerceSaleOrderConcurrentImportCase):
+    def test_two_jobs_for_one_new_buyer_create_one_customer(self):
+        first_order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        # The same buyer with another address and e-mail: only its name finds
+        # its customer
+        second_order = self._shop_order(
+            30002,
+            billing=self._address_block(
+                "WooCommerce",
+                "buyer",
+                address_1="Carrer de Girona 3",
+                email="buyer@example.org",
+            ),
+            shipping=self._address_block(
+                "WooCommerce", "buyer", address_1="Carrer de Girona 3"
+            ),
+        )
+        # Only their contacts are imported, which need no product
+        first_order["line_items"] = []
+        second_order["line_items"] = []
+        with self.registry.cursor() as second_cr:
+            second_env = self.env(cr=second_cr)
+            # The second job reads first: what the first one commits afterwards
+            # is not in its snapshot
+            self.assertFalse(
+                second_env["res.partner"].search([("name", "=", "WooCommerce buyer")])
+            )
+            with self.registry.cursor() as first_cr:
+                self._import_order_contacts(self.env(cr=first_cr), first_order)
+            with self.assertRaises(OperationalError) as error, patch(
+                "odoo.sql_db._logger"
+            ) as sql_logger:
+                self._import_order_contacts(second_env, second_order)
+            self.assertEqual(error.exception.pgcode, errorcodes.SERIALIZATION_FAILURE)
+            sql_logger.error.assert_not_called()
+            second_cr.rollback()
+        # queue_job runs the second job again
+        with self.registry.cursor() as retry_cr:
+            self._import_order_contacts(self.env(cr=retry_cr), second_order)
+        with self.registry.cursor() as cr:
+            env = self.env(cr=cr)
+            customer = env["res.partner"].search(
+                [("name", "=", "WooCommerce buyer"), ("parent_id", "=", False)]
+            )
+            self.assertEqual(len(customer), 1)
+            invoice_addresses = env["res.partner"].search(
+                [("parent_id", "=", customer.id), ("type", "=", "invoice")],
+                order="email",
+            )
+            self.assertEqual(
+                invoice_addresses.mapped("email"),
+                ["buyer@example.com", "buyer@example.org"],
+            )

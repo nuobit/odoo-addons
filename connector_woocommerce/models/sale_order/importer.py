@@ -111,9 +111,22 @@ class WooCommerceSaleOrderImporter(Component):
             or address
             or binder._to_record_from_external_key(customer_record)
         )
-        customer = known_customer or self._create_partner_parent(
-            customer_record.values(for_create=True)
-        )
+        if known_customer:
+            customer = known_customer
+        else:
+            # Two jobs that import at the same time the first orders of a new
+            # buyer would create a customer each. Writing the backend's row lets
+            # the first one create it; the second one fails with a serialization
+            # error, which queue_job retries, and its retry finds the customer.
+            # In SQL, so that the row is written now and the error is not logged.
+            self.env.cr.execute(
+                "UPDATE woocommerce_backend SET write_date = write_date WHERE id = %s",
+                (self.backend_record.id,),
+                log_exceptions=False,
+            )
+            customer = self._create_partner_parent(
+                customer_record.values(for_create=True)
+            )
         billing["parent"] = customer.id
         self._import_dependency(
             billing_id,
