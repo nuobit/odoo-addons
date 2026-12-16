@@ -138,8 +138,16 @@ class TestImportMapperSaleOrder(WooCommerceCase):
                 ("res_id", "=", False),
             ]
         ).unlink()
-        with self.assertRaisesRegex(ValidationError, "gets no pricelist"):
+        self.env.company.name = "WooCommerce shop"
+        with self.assertRaises(ValidationError) as error:
             self._order_values(billing=self._bound_billing())
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 5001 gets no pricelist: the backend has no "
+            "discount pricelist, and the company 'WooCommerce shop' has neither an "
+            "active pricelist nor a default one for its customer. Set a discount "
+            "pricelist on the backend, or give the company an active pricelist.",
+        )
 
     def test_order_in_another_currency_than_its_pricelist_is_refused(self):
         self.discount_pricelist.currency_id = self.usd

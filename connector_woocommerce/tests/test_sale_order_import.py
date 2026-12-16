@@ -1,4 +1,5 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from unittest.mock import patch
@@ -855,6 +856,21 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
             ValidationError, "Payment method 'paypal' is not defined on backend"
         ):
             self._import_order(order)
+
+    def test_order_without_billing_details_stops_the_import(self):
+        order = self._shop_order(
+            30001,
+            billing={},
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(order)
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 30001 has no billing details, so it has no "
+            "customer: enter them on the order in WooCommerce and import the order "
+            "again.",
+        )
 
     def test_order_without_payment_method_gets_no_payment_mode(self):
         order = self._shop_order(

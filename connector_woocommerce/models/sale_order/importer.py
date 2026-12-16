@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -43,8 +44,20 @@ class WooCommerceSaleOrderImporter(Component):
         return self.env["res.partner"].create(values)
 
     def _import_dependencies(self, external_data, sync_date):
+        # The customer comes from the billing block, which the shop's API always
+        # sends: an order without one is refused before anything is created or
+        # linked (linking a product by its SKU commits)
+        if not external_data["billing"]:
+            raise ValidationError(
+                _(
+                    "The WooCommerce order %s has no billing details, so it has no "
+                    "customer: enter them on the order in WooCommerce and import the "
+                    "order again."
+                )
+                % external_data["id"]
+            )
         # Customer: both addresses hang from it, and a buyer Odoo does not have
-        # gets a new one. A shop order always has a billing block.
+        # gets a new one
         binder = self.binder_for("woocommerce.res.partner")
         billing = external_data["billing"]
         billing_id = binder.dict2id(billing, in_field=False)
