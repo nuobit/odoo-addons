@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -53,6 +54,23 @@ class WooCommerceSaleOrderImportMapper(Component):
         )
         return partner
 
+    def _check_partner_is_unarchived(self, record, partner):
+        # A person archived the contact: the order stops and names it, as
+        # unarchiving it would undo that choice without a word
+        if not partner.active:
+            raise ValidationError(
+                _(
+                    "The WooCommerce order %(order)s uses the contact %(id)s "
+                    "%(name)s, which is archived: unarchive it and import the "
+                    "order again."
+                )
+                % {
+                    "order": record["id"],
+                    "id": partner.id,
+                    "name": partner.display_name,
+                }
+            )
+
     def _get_billing_partner(self, record):
         return self._get_block_partner(record, "billing")
 
@@ -60,13 +78,11 @@ class WooCommerceSaleOrderImportMapper(Component):
     def billing(self, record):
         if record["billing"]:
             partner = self._get_billing_partner(record)
-            if not partner.active:
-                raise ValidationError(
-                    _("The partner %s, with id:%s is archived, please, enable it")
-                    % (partner.name, partner.id)
-                )
+            customer = partner.parent_id or partner
+            self._check_partner_is_unarchived(record, customer)
+            self._check_partner_is_unarchived(record, partner)
             return {
-                "partner_id": (partner.parent_id or partner).id,
+                "partner_id": customer.id,
                 "partner_invoice_id": partner.id,
             }
 
@@ -78,7 +94,9 @@ class WooCommerceSaleOrderImportMapper(Component):
 
     @mapping
     def shipping(self, record):
-        return {"partner_shipping_id": self._get_delivery_partner(record).id}
+        partner = self._get_delivery_partner(record)
+        self._check_partner_is_unarchived(record, partner)
+        return {"partner_shipping_id": partner.id}
 
     @only_create
     @mapping

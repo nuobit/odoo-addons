@@ -4469,6 +4469,16 @@ msgstr ""
 #: code:addons/connector_woocommerce/models/sale_order/import_mapper.py:0
 #, python-format
 msgid ""
+"The WooCommerce order %(order)s uses the contact %(id)s %(name)s, which is "
+"archived: unarchive it and import the order again."
+msgstr ""
+"La comanda de WooCommerce %(order)s fa servir el contacte %(id)s %(name)s, "
+"que està arxivat: desarxiveu-lo i torneu a importar la comanda."
+
+#. module: connector_woocommerce
+#: code:addons/connector_woocommerce/models/sale_order/import_mapper.py:0
+#, python-format
+msgid ""
 "The WooCommerce order %s gets no pricelist: set a discount pricelist on the "
 "backend."
 msgstr ""
@@ -4538,12 +4548,6 @@ msgstr ""
 msgid ""
 "The inventory availability '%s' is not supported by WooCommerce. Review "
 "product variant {%s}%s."
-msgstr ""
-
-#. module: connector_woocommerce
-#: code:addons/connector_woocommerce/models/sale_order/import_mapper.py:0
-#, python-format
-msgid "The partner %s, with id:%s is archived, please, enable it"
 msgstr ""
 
 #. module: connector_woocommerce
