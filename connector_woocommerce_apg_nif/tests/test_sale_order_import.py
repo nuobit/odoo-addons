@@ -1,4 +1,5 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from unittest.mock import patch
@@ -810,24 +811,27 @@ class TestSaleOrderImportNif(WooCommerceSaleOrderImportCase):
         self.assertEqual(customer.name, "WooCommerce buyer")
         self.assertFalse(customer.vat)
 
-    def test_re_import_takes_the_customer_from_its_bound_address(self):
-        order = self._shop_order(
+    def test_second_order_takes_the_customer_from_its_bound_address(self):
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        shipping = self._address_block("WooCommerce", "buyer")
+        first_order = self._shop_order(
             30001,
-            billing=self._address_block(
-                "WooCommerce", "buyer", email="buyer@example.com"
-            ),
-            shipping=self._address_block("WooCommerce", "buyer"),
+            billing=billing,
+            shipping=shipping,
             meta_data=self._nif(FIXTURE_NIF),
         )
-        self._import_order(order)
-        sale = self._imported_order(order)
+        second_order = self._shop_order(
+            30002,
+            billing=billing,
+            shipping=shipping,
+            meta_data=self._nif(FIXTURE_NIF),
+        )
+        self._import_order(first_order)
         # A second contact with the same NIF, as a search would also find
         self._customer_with_vat("12345678Z", name="WooCommerce namesake")
         contacts = self._all_contacts()
-        result = self._import_order(order)
-        self.assertEqual(
-            result,
-            "The Order %s is already imported -> Update not allowed"
-            % sale.display_name,
-        )
+        self._import_order(second_order)
         self.assertEqual(self._all_contacts(), contacts)
+        first_sale = self._imported_order(first_order)
+        second_sale = self._imported_order(second_order)
+        self.assertEqual(second_sale.partner_id, first_sale.partner_id)
