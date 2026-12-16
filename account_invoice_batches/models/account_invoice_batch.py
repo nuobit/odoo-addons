@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions, S.L. (<https://www.nuobit.com>)
 # Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 from ast import literal_eval
@@ -83,6 +84,7 @@ class AccountInvoiceBatch(models.Model):
         compute="_compute_sent_invoice_count", string="Sent"
     )
 
+    @api.depends("sent_invoice_ids")
     def _compute_sent_invoice_count(self):
         for rec in self:
             rec.sent_invoice_count = len(rec.sent_invoice_ids)
