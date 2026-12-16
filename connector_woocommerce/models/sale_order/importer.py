@@ -44,6 +44,57 @@ class WooCommerceSaleOrderImporter(Component):
         return self.env["res.partner"].create(values)
 
     def _import_dependencies(self, external_data, sync_date):
+        # Products first: linking a product by its SKU commits, so every line is
+        # checked before any of them is linked, and an order refused by that
+        # check links none. The contacts come after those links, so that an
+        # order failing afterwards leaves none.
+        # We have done this so that a product can be linked with external id or sku
+        #  without having to call the export dependency and thus avoid the write.
+        #  Could we do it another way?
+        new_links = {}
+        products = external_data["products"]
+        for product in products:
+            if product["type"] == "simple":
+                model = "product.template"
+                if product["id"] == 0:
+                    raise ValidationError(
+                        _(
+                            "The product '%s' in the order has been deleted on WooCommerce. "
+                            "This order cannot be imported."
+                        )
+                        % product["name"]
+                    )
+            else:
+                model = "product.product"
+                if product["id"] == 0 and product["parent_id"] == 0:
+                    raise ValidationError(
+                        _(
+                            "The product '%s' in the order has been deleted on WooCommerce. "
+                            "This order cannot be imported."
+                        )
+                        % product["name"]
+                    )
+
+            binder = self.binder_for("woocommerce." + model)
+            external_id = binder.dict2id(product, in_field=False)
+            if not binder.to_internal(external_id):
+                if not product.get("sku"):
+                    raise ValidationError(_("Product not found on Odoo"))
+                relation = self.env[model].search(
+                    [("default_code", "=", product["sku"])]
+                )
+                if not relation:
+                    raise ValidationError(
+                        _("Product with sku %s not found on Odoo") % product["sku"]
+                    )
+                if len(relation) > 1:
+                    raise ValidationError(
+                        _("More than one product found with sku %s") % product["sku"]
+                    )
+                # A product on several lines is linked once
+                new_links[model, tuple(external_id)] = (binder, product, relation)
+        for binder, product, relation in new_links.values():
+            binder.bind_export(product, relation)
         # Customer: both addresses hang from it, and a buyer Odoo does not have
         # gets a new one. A shop order always has a billing block.
         binder = self.binder_for("woocommerce.res.partner")
@@ -88,51 +139,6 @@ class WooCommerceSaleOrderImporter(Component):
             ].get_fiscal_position(
                 customer.id, customer.address_get(["delivery"])["delivery"]
             )
-        # Products
-        # We have done this so that a product can be linked with external id or sku
-        #  without having to call the export dependency and thus avoid the write.
-        #  Could we do it another way?
-        products = external_data["products"]
-        for product in products:
-            if product["type"] == "simple":
-                model = "product.template"
-                if product["id"] == 0:
-                    raise ValidationError(
-                        _(
-                            "The product '%s' in the order has been deleted on WooCommerce. "
-                            "This order cannot be imported."
-                        )
-                        % product["name"]
-                    )
-            else:
-                model = "product.product"
-                if product["id"] == 0 and product["parent_id"] == 0:
-                    raise ValidationError(
-                        _(
-                            "The product '%s' in the order has been deleted on WooCommerce. "
-                            "This order cannot be imported."
-                        )
-                        % product["name"]
-                    )
-
-            binder = self.binder_for("woocommerce." + model)
-            external_id = binder.dict2id(product, in_field=False)
-            binding = binder.to_internal(external_id)
-            if not binding and product.get("sku"):
-                relation = self.env[model].search(
-                    [("default_code", "=", product["sku"])]
-                )
-                if not relation:
-                    raise ValidationError(
-                        _("Product with sku %s not found on Odoo") % product["sku"]
-                    )
-                if len(relation) > 1:
-                    raise ValidationError(
-                        _("More than one product found with sku %s") % product["sku"]
-                    )
-                binding = binder.bind_export(product, relation)
-            if not binding:
-                raise ValidationError(_("Product not found on Odoo"))
 
     def _after_import(self, binding):
         sale_order = self.binder_for().unwrap_binding(binding)

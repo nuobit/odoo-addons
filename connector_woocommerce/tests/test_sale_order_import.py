@@ -860,6 +860,97 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         )
         self.assertFalse(template.woocommerce_bind_ids)
 
+    def test_new_product_on_two_lines_is_linked_once(self):
+        template = self._create_template("WooCommerce product with a SKU")
+        template.default_code = "WC-SKU"
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        order["line_items"][0].update(
+            {
+                "name": "WooCommerce product with a SKU",
+                "product_id": 1002,
+                "sku": "WC-SKU",
+            }
+        )
+        order["line_items"].append({**order["line_items"][0], "id": 300012})
+        self._import_order(order)
+        sale = self._imported_order(order)
+        self.assertEqual(template.woocommerce_bind_ids.woocommerce_idproduct, 1002)
+        self.assertEqual(sale.order_line.product_id, template.product_variant_id)
+
+    def test_order_with_a_deleted_product_links_no_product_and_creates_no_contact(
+        self,
+    ):
+        template = self._create_template("WooCommerce product with a SKU")
+        template.default_code = "WC-SKU"
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        order["line_items"][0].update(
+            {
+                "name": "WooCommerce product with a SKU",
+                "product_id": 1002,
+                "sku": "WC-SKU",
+            }
+        )
+        order["line_items"].append(
+            {
+                **order["line_items"][0],
+                "id": 300012,
+                "name": "WooCommerce deleted product",
+                "product_id": 0,
+                "sku": "",
+            }
+        )
+        contacts = self._all_contacts()
+        with self.assertRaisesRegex(
+            ValidationError,
+            "The product 'WooCommerce deleted product' in the order has been "
+            "deleted on WooCommerce",
+        ), self._job_transaction() as commit:
+            self._import_order(order)
+        commit.assert_not_called()
+        self.assertFalse(template.woocommerce_bind_ids)
+        self.assertEqual(self._all_contacts(), contacts)
+
+    def test_order_failing_after_its_products_keeps_their_link_and_no_contact(self):
+        template = self._create_template("WooCommerce product with a SKU")
+        template.default_code = "WC-SKU"
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        order["line_items"][0].update(
+            {
+                "name": "WooCommerce product with a SKU",
+                "product_id": 1002,
+                "sku": "WC-SKU",
+            }
+        )
+        # The backend has no shipping product for the shipping line
+        order["shipping_lines"] = [
+            {"id": 300019, "total": "5.00", "total_tax": "0.00", "taxes": []}
+        ]
+        contacts = self._all_contacts()
+        with self.assertRaisesRegex(
+            ValidationError, "Shipping product not found"
+        ), self._job_transaction():
+            self._import_order(order)
+        self.assertEqual(self._all_contacts(), contacts)
+        self.assertEqual(template.woocommerce_bind_ids.woocommerce_idproduct, 1002)
+
     def test_new_customer_without_a_discount_pricelist_keeps_the_default_one(self):
         self.backend.discount_pricelist_id = False
         order = self._shop_order(

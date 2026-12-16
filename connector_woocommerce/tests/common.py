@@ -1,7 +1,9 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import copy
+from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -12,6 +14,7 @@ from odoo.modules.graph import Graph
 from odoo.modules.migration import MigrationManager
 from odoo.modules.module import load_information_from_description_file
 from odoo.tests import Form
+from odoo.tools import config
 
 from odoo.addons.component.tests.common import SavepointComponentCase
 
@@ -453,6 +456,35 @@ class WooCommerceSaleOrderImportCase(WooCommerceCase):
             return self.env["woocommerce.sale.order"].import_record(
                 self.backend, [order["id"]], fields.Datetime.now()
             )
+
+    @contextmanager
+    def _job_transaction(self):
+        """Run the block as a job runs on a server, and give the mock of its
+        ``cr.commit``: a commit keeps what the job did until then, and an error
+        undoes what it did after its last commit. Each commit releases a
+        savepoint and opens the next one, and an error goes back to the last
+        one, as Odoo's own ``cr.savepoint`` does."""
+        self.env["base"].flush()
+        self.cr.precommit.run()
+        self.cr.execute("SAVEPOINT job")
+
+        def commit():
+            self.env["base"].flush()
+            self.cr.precommit.run()
+            self.cr.execute("RELEASE SAVEPOINT job")
+            self.cr.execute("SAVEPOINT job")
+
+        with patch.dict(config.options, {"test_enable": False}), patch.object(
+            self.cr, "commit", side_effect=commit
+        ) as cr_commit:
+            try:
+                yield cr_commit
+            except Exception:
+                self.env.clear()
+                self.cr.precommit.clear()
+                self.cr.execute("ROLLBACK TO SAVEPOINT job")
+                raise
+        self.cr.execute("RELEASE SAVEPOINT job")
 
     def _imported_order(self, order):
         return (
