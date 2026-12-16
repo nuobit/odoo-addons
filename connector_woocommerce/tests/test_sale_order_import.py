@@ -1,4 +1,5 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from unittest.mock import patch
@@ -755,16 +756,12 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(self._all_contacts(), contacts)
         self.assertEqual(self._imported_order(order), sale)
 
-    def test_re_import_takes_the_customer_from_its_bound_address(self):
-        order = self._shop_order(
-            30001,
-            billing=self._address_block(
-                "WooCommerce", "buyer", email="buyer@example.com"
-            ),
-            shipping=self._address_block("WooCommerce", "recipient"),
-        )
-        self._import_order(order)
-        sale = self._imported_order(order)
+    def test_second_order_takes_the_customer_from_its_bound_address(self):
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        shipping = self._address_block("WooCommerce", "recipient")
+        first_order = self._shop_order(30001, billing, shipping)
+        second_order = self._shop_order(30002, billing, shipping)
+        self._import_order(first_order)
         # A contact with the buyer's name and an address, as a search by
         # name would also find
         self.env["res.partner"].create(
@@ -774,6 +771,38 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
             }
         )
         contacts = self._all_contacts()
+        self._import_order(second_order)
+        self.assertEqual(self._all_contacts(), contacts)
+        first_sale = self._imported_order(first_order)
+        second_sale = self._imported_order(second_order)
+        self.assertEqual(second_sale.partner_id, first_sale.partner_id)
+
+    def test_second_order_after_the_customer_is_renamed_creates_no_contact(self):
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        shipping = self._address_block("WooCommerce", "recipient")
+        first_order = self._shop_order(30001, billing, shipping)
+        second_order = self._shop_order(30002, billing, shipping)
+        self._import_order(first_order)
+        first_sale = self._imported_order(first_order)
+        first_sale.partner_id.name = "WooCommerce buyer renamed"
+        contacts = self._all_contacts()
+        self._import_order(second_order)
+        self.assertEqual(self._all_contacts(), contacts)
+        second_sale = self._imported_order(second_order)
+        self.assertEqual(second_sale.partner_id, first_sale.partner_id)
+
+    def test_re_import_with_another_delivery_address_creates_no_contact(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        order["shipping"]["address_1"] = "Carrer de Mallorca 2"
+        contacts = self._all_contacts()
         result = self._import_order(order)
         self.assertEqual(
             result,
@@ -782,20 +811,54 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         )
         self.assertEqual(self._all_contacts(), contacts)
 
-    def test_re_import_after_the_customer_is_renamed_creates_no_contact(self):
+    def test_re_import_with_another_invoice_address_creates_no_contact(self):
         order = self._shop_order(
             30001,
             billing=self._address_block(
                 "WooCommerce", "buyer", email="buyer@example.com"
             ),
-            shipping=self._address_block("WooCommerce", "recipient"),
+            shipping=self._address_block("WooCommerce", "buyer"),
         )
         self._import_order(order)
         sale = self._imported_order(order)
-        sale.partner_id.name = "WooCommerce buyer renamed"
+        order["billing"]["address_1"] = "Carrer de Mallorca 2"
         contacts = self._all_contacts()
-        self._import_order(order)
+        result = self._import_order(order)
+        self.assertEqual(
+            result,
+            "The Order %s is already imported -> Update not allowed"
+            % sale.display_name,
+        )
         self.assertEqual(self._all_contacts(), contacts)
+
+    def test_re_import_with_a_new_product_links_no_product(self):
+        template = self._create_template("WooCommerce product with a SKU")
+        template.default_code = "WC-SKU"
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "buyer"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        order["line_items"].append(
+            {
+                **order["line_items"][0],
+                "id": 300012,
+                "name": "WooCommerce product with a SKU",
+                "product_id": 1002,
+                "sku": "WC-SKU",
+            }
+        )
+        result = self._import_order(order)
+        self.assertEqual(
+            result,
+            "The Order %s is already imported -> Update not allowed"
+            % sale.display_name,
+        )
+        self.assertFalse(template.woocommerce_bind_ids)
 
     def test_new_customer_without_a_discount_pricelist_keeps_the_default_one(self):
         self.backend.discount_pricelist_id = False

@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -148,6 +149,20 @@ class WooCommerceSaleOrderImporter(Component):
                 % self.binder_for().unwrap_binding(binding).display_name
             )
         return res
+
+    def run(self, external_id, sync_date, external_data=None, external_fields=None):
+        # An order already in Odoo is never updated: it is skipped before its
+        # dependencies are imported, which would create contacts and link
+        # products for nothing
+        skip = self._must_skip(self.binder_for().to_internal(external_id))
+        if skip:
+            return skip
+        return super().run(
+            external_id,
+            sync_date,
+            external_data=external_data,
+            external_fields=external_fields,
+        )
 
 
 class WooCommerceSaleOrderChunkDirectImporter(Component):
