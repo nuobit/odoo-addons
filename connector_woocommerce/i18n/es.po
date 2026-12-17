@@ -4457,6 +4457,20 @@ msgstr ""
 #: code:addons/connector_woocommerce/models/sale_order/import_mapper.py:0
 #, python-format
 msgid ""
+"The WooCommerce order %(order)s gets no pricelist: the backend has no "
+"discount pricelist, and the company '%(company)s' has neither an active "
+"pricelist nor a default one for its customer. Set a discount pricelist on "
+"the backend, or give the company an active pricelist."
+msgstr ""
+"El pedido de WooCommerce %(order)s no tiene ninguna tarifa: el backend no "
+"tiene tarifa de descuentos, y la compañía '%(company)s' no tiene ni una "
+"tarifa activa ni una por defecto para su cliente. Ponga en el backend una "
+"tarifa de descuentos, o dé a la compañía una tarifa activa."
+
+#. module: connector_woocommerce
+#: code:addons/connector_woocommerce/models/sale_order/import_mapper.py:0
+#, python-format
+msgid ""
 "The WooCommerce order %(order)s is in %(order_currency)s, but its pricelist "
 "'%(pricelist)s' is in %(pricelist_currency)s: set a discount pricelist in "
 "%(order_currency)s on the backend."
@@ -4466,14 +4480,15 @@ msgstr ""
 "una tarifa de descuentos en %(order_currency)s."
 
 #. module: connector_woocommerce
-#: code:addons/connector_woocommerce/models/sale_order/import_mapper.py:0
+#: code:addons/connector_woocommerce/models/sale_order/importer.py:0
 #, python-format
 msgid ""
-"The WooCommerce order %s gets no pricelist: set a discount pricelist on the "
-"backend."
+"The WooCommerce order %s has no billing details, so it has no customer: "
+"enter them on the order in WooCommerce and import the order again."
 msgstr ""
-"El pedido de WooCommerce %s no tiene ninguna tarifa: ponga en el backend una"
-" tarifa de descuentos."
+"El pedido de WooCommerce %s no tiene datos de facturación, así que no tiene "
+"cliente: rellénelos en el pedido de WooCommerce y vuelva a importar el "
+"pedido."
 
 #. module: connector_woocommerce
 #: model:ir.model.fields,help:connector_woocommerce.field_woocommerce_sale_order__amount_delivery

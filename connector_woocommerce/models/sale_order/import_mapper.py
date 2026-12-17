@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -118,17 +119,22 @@ class WooCommerceSaleOrderImportMapper(Component):
         # its partner's. It is Odoo's choice, not shop data, so an update
         # leaves it alone.
         pricelist = self.backend_record.discount_pricelist_id
-        if not pricelist and record["billing"]:
+        if not pricelist:
             partner = self._get_billing_partner(record)
             pricelist = (partner.parent_id or partner).property_product_pricelist
 
         if not pricelist:
+            # Odoo computes the customer's pricelist for the current company,
+            # the one the message names
             raise ValidationError(
                 _(
-                    "The WooCommerce order %s gets no pricelist: set a discount "
-                    "pricelist on the backend."
+                    "The WooCommerce order %(order)s gets no pricelist: the backend "
+                    "has no discount pricelist, and the company '%(company)s' has "
+                    "neither an active pricelist nor a default one for its customer. "
+                    "Set a discount pricelist on the backend, or give the company an "
+                    "active pricelist."
                 )
-                % record["id"]
+                % {"order": record["id"], "company": self.env.company.display_name}
             )
         # Odoo gives the order the currency of its pricelist, whatever the
         # currency of the WooCommerce order, so both have to be the same.
