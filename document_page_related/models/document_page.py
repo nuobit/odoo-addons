@@ -63,9 +63,18 @@ class DocumentPage(models.Model):
                     )
                 )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        # A default value links pages as well, one from the context for instance
+        default_value = self.default_get(["related_page_ids"]).get("related_page_ids")
+        for vals in vals_list:
+            self._rewrite_related_pages(vals.get("related_page_ids", default_value))
+        return super().create(vals_list)
+
     def write(self, vals):
         if "related_page_ids" not in vals:
             return super().write(vals)
+        self._rewrite_related_pages(vals["related_page_ids"])
         # A new list replaces the links that the writer can read: the cache, which
         # the users of a transaction share, may hold those that another user reads
         self.invalidate_recordset(["related_page_ids"])
@@ -92,3 +101,43 @@ class DocumentPage(models.Model):
             if not key.endswith("_view_ref")
         }
         return action
+
+    @api.model
+    def _get_named_page_ids(self, value):
+        # The pages that a value of the list links, linked already or not. A recordset
+        # or ids set the list, as (6, 0, ids) does. Ids come as Many2many.write_batch
+        # takes them: a tuple, or a list whose first item is not a command
+        if isinstance(value, models.BaseModel):
+            commands = [(6, 0, value.ids)]
+        elif isinstance(value, tuple):
+            commands = [(6, 0, value)]
+        elif (
+            isinstance(value, list) and value and not isinstance(value[0], tuple | list)
+        ):
+            commands = [(6, 0, value)]
+        else:
+            commands = value or []
+        # (4, id) adds a page and (6, 0, ids) sets the list; the other commands link
+        # no page that exists already
+        page_ids = []
+        for command in commands:
+            if command[0] == 4:
+                page_ids.append(command[1])
+            elif command[0] == 6:
+                page_ids.extend(command[2])
+        return page_ids
+
+    @api.model
+    def _rewrite_related_pages(self, value):
+        # Two requests at the same time, one that adds a page to a list and one that
+        # turns that page into a category, would both pass the check: each one sees
+        # the database as it was when it started. Writing the page's row, unchanged,
+        # makes both of them write it, so the database refuses the later one
+        # (serialization failure), and the server runs it again: the check then sees
+        # the other change
+        page_ids = self._get_named_page_ids(value)
+        if page_ids:
+            self.env.cr.execute(
+                "UPDATE document_page SET write_date = write_date WHERE id IN %s",
+                (tuple(page_ids),),
+            )
