@@ -1,4 +1,5 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from unittest.mock import patch
@@ -754,6 +755,77 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         )
         self.assertEqual(self._all_contacts(), contacts)
         self.assertEqual(self._imported_order(order), sale)
+
+    def test_imported_order_is_not_imported_again_after_its_delivery_is_archived(self):
+        order = self._shop_order(
+            30001,
+            billing=self._address_block(
+                "WooCommerce", "buyer", email="buyer@example.com"
+            ),
+            shipping=self._address_block("WooCommerce", "recipient"),
+        )
+        self._import_order(order)
+        sale = self._imported_order(order)
+        sale.partner_shipping_id.action_archive()
+        result = self._import_order(order)
+        self.assertEqual(
+            result,
+            "The Order %s is already imported -> Update not allowed"
+            % sale.display_name,
+        )
+
+    def test_archived_delivery_address_stops_the_import_naming_it(self):
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        shipping = self._address_block("WooCommerce", "recipient")
+        first_order = self._shop_order(30001, billing, shipping)
+        second_order = self._shop_order(30002, billing, shipping)
+        self._import_order(first_order)
+        delivery_address = self._imported_order(first_order).partner_shipping_id
+        delivery_address.action_archive()
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(second_order)
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 30002 uses the contact %s WooCommerce buyer, "
+            "WooCommerce recipient, which is archived: unarchive it and import "
+            "the order again." % delivery_address.id,
+        )
+        self.assertFalse(self._imported_order(second_order))
+
+    def test_archived_customer_stops_the_import_naming_it(self):
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        shipping = self._address_block("WooCommerce", "recipient")
+        first_order = self._shop_order(30001, billing, shipping)
+        second_order = self._shop_order(30002, billing, shipping)
+        self._import_order(first_order)
+        customer = self._imported_order(first_order).partner_id
+        customer.action_archive()
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(second_order)
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 30002 uses the contact %s WooCommerce buyer, "
+            "which is archived: unarchive it and import the order again." % customer.id,
+        )
+        self.assertFalse(self._imported_order(second_order))
+
+    def test_archived_invoice_address_stops_the_import_naming_it(self):
+        billing = self._address_block("WooCommerce", "buyer", email="buyer@example.com")
+        shipping = self._address_block("WooCommerce", "recipient")
+        first_order = self._shop_order(30001, billing, shipping)
+        second_order = self._shop_order(30002, billing, shipping)
+        self._import_order(first_order)
+        invoice_address = self._imported_order(first_order).partner_invoice_id
+        invoice_address.action_archive()
+        with self.assertRaises(ValidationError) as error:
+            self._import_order(second_order)
+        self.assertEqual(
+            error.exception.args[0],
+            "The WooCommerce order 30002 uses the contact %s WooCommerce buyer, "
+            "WooCommerce buyer, which is archived: unarchive it and import the "
+            "order again." % invoice_address.id,
+        )
+        self.assertFalse(self._imported_order(second_order))
 
     def test_re_import_takes_the_customer_from_its_bound_address(self):
         order = self._shop_order(
