@@ -58,11 +58,6 @@ Behavior:
 Known issues / Roadmap
 ======================
 
-* Two changes at the same time, one that adds a document to a list and one that
-  turns that document into a category, are both accepted, and the list is left
-  with a category: until it is taken out of the list, every save that changes
-  the list is refused. The form does not offer the change of type: only an
-  import, the API or another module can make it.
 * As with any many2many field, Odoo does not check that the user can read the
   record they link by its id. Through the API or an import, an editor can add a
   document they cannot read: it is not shown to them, but they learn whether

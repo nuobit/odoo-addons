@@ -146,6 +146,15 @@ class TestDocumentPageRelated(TransactionCase):
             form.related_page_ids.remove(law.id)
         self.assertFalse(procedure.related_page_ids)
 
+    def test_editor_links_related_document_by_commands_written_as_lists(self):
+        procedure = self._create_page(name="Procedure")
+        law = self._create_page(name="Law")
+        # the web client sends the commands as lists: JSON has no tuples
+        self._as_user(self.editor, procedure).write(
+            {"related_page_ids": [[6, 0, [law.id]]]}
+        )
+        self.assertEqual(procedure.related_page_ids, law)
+
     def test_related_document_does_not_list_the_documents_relating_it(self):
         procedure = self._create_page(name="Procedure")
         law = self._create_page(name="Law")
