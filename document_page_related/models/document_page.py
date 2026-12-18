@@ -68,12 +68,15 @@ class DocumentPage(models.Model):
         # A default value links pages as well, one from the context for instance
         default_value = self.default_get(["related_page_ids"]).get("related_page_ids")
         for vals in vals_list:
-            self._rewrite_related_pages(vals.get("related_page_ids", default_value))
+            value = vals.get("related_page_ids", default_value)
+            self._check_related_pages_readable(value)
+            self._rewrite_related_pages(value)
         return super().create(vals_list)
 
     def write(self, vals):
         if "related_page_ids" not in vals:
             return super().write(vals)
+        self._check_related_pages_readable(vals["related_page_ids"])
         self._rewrite_related_pages(vals["related_page_ids"])
         # A new list replaces the links that the writer can read: the cache, which
         # the users of a transaction share, may hold those that another user reads
@@ -125,7 +128,19 @@ class DocumentPage(models.Model):
                 page_ids.append(command[1])
             elif command[0] == 6:
                 page_ids.extend(command[2])
-        return page_ids
+        # Ids may come as text, which the database reads as numbers. Odoo would not
+        # match a page browsed by its id as text with the row it reads: the read check
+        # would refuse every such page, readable or not
+        return [int(page_id) for page_id in page_ids]
+
+    @api.model
+    def _check_related_pages_readable(self, value):
+        # The writer must be able to read every page that the value names, linked
+        # already or not. This runs before _rewrite_related_pages writes the rows of
+        # those pages and before the list is saved: a page they cannot read is never
+        # written, and the error is the same for every such page, whatever its type
+        pages = self.browse(self._get_named_page_ids(value))
+        pages.check_access("read")
 
     @api.model
     def _rewrite_related_pages(self, value):
