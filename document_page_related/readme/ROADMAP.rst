@@ -1,8 +1,3 @@
-* As with any many2many field, Odoo does not check that the user can read the
-  record they link by its id. Through the API or an import, an editor can add a
-  document they cannot read: it is not shown to them, but they learn whether
-  the id belongs to a document, and that document cannot be turned into a
-  category while it is in the list.
 * A search on the list through the API tells a user that a document has related
   documents they cannot read and, by their id, which ones. Their names and
   contents stay hidden.

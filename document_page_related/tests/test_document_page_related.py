@@ -155,6 +155,21 @@ class TestDocumentPageRelated(TransactionCase):
         )
         self.assertEqual(procedure.related_page_ids, law)
 
+    def test_editor_links_related_document_by_ids_as_text(self):
+        procedure = self._create_page(name="Procedure")
+        law = self._create_page(name="Law")
+        # a client of the API may send the ids as text
+        self._as_user(self.editor, procedure).write({"related_page_ids": [str(law.id)]})
+        self.assertEqual(procedure.related_page_ids, law)
+
+    def test_editor_adds_related_document_by_command_with_id_as_text(self):
+        procedure = self._create_page(name="Procedure")
+        law = self._create_page(name="Law")
+        self._as_user(self.editor, procedure).write(
+            {"related_page_ids": [(4, str(law.id))]}
+        )
+        self.assertEqual(procedure.related_page_ids, law)
+
     def test_related_document_does_not_list_the_documents_relating_it(self):
         procedure = self._create_page(name="Procedure")
         law = self._create_page(name="Law")
@@ -386,15 +401,101 @@ class TestDocumentPageRelated(TransactionCase):
                 "company_id": self.other_company.id,
             }
         )
-        with self.assertRaises(ValidationError) as ctx:
+        # refused as any document the editor cannot read, not as a category
+        with self.assertRaises(AccessError):
             self._as_user(self.editor, procedure).write(
                 {"related_page_ids": [(4, hidden_category.id)]}
             )
-        self.assertEqual(
-            str(ctx.exception),
-            "Procedure cannot be related to a category. Remove the categories from "
-            "its list first; some may be archived or hidden from you.",
+
+    def test_hidden_document_related_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
         )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": [(4, hidden_law.id)]}
+            )
+
+    def test_hidden_document_in_new_list_raises(self):
+        procedure = self._create_page(name="Procedure")
+        guide = self._create_page(name="Guide")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": [(6, 0, [guide.id, hidden_law.id])]}
+            )
+
+    def test_hidden_document_related_by_ids_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": [hidden_law.id]}
+            )
+
+    def test_hidden_document_related_by_record_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        # the record comes in the environment of the superuser
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": hidden_law}
+            )
+
+    def test_hidden_document_related_by_ids_as_text_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        # Odoo links ids written as text too: the database reads them as numbers
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": [str(hidden_law.id)]}
+            )
+
+    def test_hidden_document_related_by_tuple_of_ids_as_text_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": (str(hidden_law.id),)}
+            )
+
+    def test_hidden_category_related_by_id_as_text_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_category = self.page_model.create(
+            {
+                "name": "Hidden Category",
+                "type": "category",
+                "company_id": self.other_company.id,
+            }
+        )
+        # refused as any document the editor cannot read, not as a category
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": [str(hidden_category.id)]}
+            )
+
+    def test_hidden_related_document_named_again_raises(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        # refused as well: otherwise the editor would learn that it is in the list
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, procedure).write(
+                {"related_page_ids": [(6, 0, [hidden_law.id])]}
+            )
 
     def test_create_related_to_category_raises(self):
         with self.assertRaises(ValidationError) as ctx:
@@ -415,6 +516,58 @@ class TestDocumentPageRelated(TransactionCase):
             "its list first; some may be archived or hidden from you.",
         )
 
+    def test_create_related_to_hidden_document_raises(self):
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, self.page_model).create(
+                {
+                    "name": "Procedure",
+                    "type": "content",
+                    "parent_id": self.category.id,
+                    "content": "<p>Text</p>",
+                    "draft_name": "1.0",
+                    "draft_summary": "First version",
+                    "related_page_ids": [(4, hidden_law.id)],
+                }
+            )
+
+    def test_create_related_to_hidden_document_by_ids_as_text_raises(self):
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, self.page_model).create(
+                {
+                    "name": "Procedure",
+                    "type": "content",
+                    "parent_id": self.category.id,
+                    "content": "<p>Text</p>",
+                    "draft_name": "1.0",
+                    "draft_summary": "First version",
+                    "related_page_ids": [str(hidden_law.id)],
+                }
+            )
+
+    def test_create_related_to_hidden_document_by_default_raises(self):
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        with self.assertRaises(AccessError):
+            self._as_user(self.editor, self.page_model).with_context(
+                default_related_page_ids=[hidden_law.id]
+            ).create(
+                {
+                    "name": "Procedure",
+                    "type": "content",
+                    "parent_id": self.category.id,
+                    "content": "<p>Text</p>",
+                    "draft_name": "1.0",
+                    "draft_summary": "First version",
+                }
+            )
+
     def test_import_related_to_category_is_refused(self):
         result = self._as_user(self.editor, self.page_model).load(
             ["name", "type", "parent_id/.id", "related_page_ids/.id"],
@@ -426,6 +579,32 @@ class TestDocumentPageRelated(TransactionCase):
             [
                 "Procedure cannot be related to a category. Remove the categories "
                 "from its list first; some may be archived or hidden from you."
+            ],
+        )
+
+    def test_import_related_to_hidden_document_is_refused(self):
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        self.env["ir.model.data"].create(
+            {
+                "module": "__export__",
+                "name": "hidden_law",
+                "model": "document.page",
+                "res_id": hidden_law.id,
+            }
+        )
+        result = self._as_user(self.editor, self.page_model).load(
+            ["name", "type", "parent_id/.id", "related_page_ids/id"],
+            [["Procedure", "content", str(self.category.id), "__export__.hidden_law"]],
+        )
+        self.assertFalse(result["ids"])
+        self.assertEqual(
+            [message["message"] for message in result["messages"]],
+            [
+                "Due to security restrictions, you are not allowed to access "
+                "'Document Page' (document.page) records.\n\nContact your "
+                "administrator to request access if necessary."
             ],
         )
 
