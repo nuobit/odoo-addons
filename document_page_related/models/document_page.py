@@ -4,6 +4,7 @@
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.fields import Domain
 
 
 class DocumentPage(models.Model):
@@ -90,6 +91,24 @@ class DocumentPage(models.Model):
         self.invalidate_recordset(["related_page_ids"])
         return super().copy_data(default)
 
+    @api.model
+    def _search(self, domain, *args, **kwargs):
+        # A search on the list finds the links to pages the user can read, archived
+        # ones included, as Many2many.read finds them. The conditions on the list are
+        # optimized first, which leaves ids and False with in or not in only. The rest
+        # of the domain is not: "active or not active", which asks for archived pages,
+        # would be removed
+        domain = (
+            Domain(domain)
+            .map_conditions(
+                lambda condition: condition.optimize(self)
+                if condition.field_expr == "related_page_ids"
+                else condition
+            )
+            .map_conditions(self._get_readable_related_pages_domain)
+        )
+        return super()._search(domain, *args, **kwargs)
+
     def action_open_page(self):
         self.ensure_one()
         action = self.get_formview_action()
@@ -141,3 +160,29 @@ class DocumentPage(models.Model):
                 "UPDATE document_page SET write_date = write_date WHERE id IN %s",
                 (tuple(page_ids),),
             )
+
+    @api.model
+    def _get_readable_related_pages_domain(self, condition):
+        # Odoo matches ids, or False, against the table of links, which also holds
+        # the links to pages hidden from the user: they are matched against the pages
+        # that the user can read instead. A name and the domain of any are searched as
+        # the user already
+        operator, value = condition.operator, condition.value
+        if condition.field_expr != "related_page_ids":
+            return condition
+        if operator in ("child_of", "parent_of"):
+            # Odoo would follow the lists of these pages as the superuser, hidden
+            # pages included: any looks for the pages under or over them, as the user
+            return Domain("related_page_ids", "any", Domain("id", operator, value))
+        if operator not in ("in", "not in"):
+            return condition
+        # The record rules decide, and archived pages count. The superuser has no
+        # rules: the constraint's searches find every link
+        pages = self.with_context(active_test=False)
+        domain = Domain(
+            "related_page_ids", "any", pages._search(Domain("id", "in", value))
+        )
+        if False in value:
+            # False asks for no link to a page that the user can read
+            domain |= Domain("related_page_ids", "not any", pages._search(Domain.TRUE))
+        return domain if operator == "in" else ~domain

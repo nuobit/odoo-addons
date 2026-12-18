@@ -1,6 +1,3 @@
-- A search on the list through the API tells a user that a document has
-  related documents they cannot read and, by their id, which ones. Their
-  names and contents stay hidden.
 - The arrow opens nothing on a document whose form cannot be saved: the
   form requires the content and the name and summary of the current
   version, and the arrow saves the form first. With *Document Page
