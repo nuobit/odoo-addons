@@ -696,3 +696,236 @@ class TestDocumentPageRelated(BaseCommon):
             self._as_user(self.editor, procedure).write(
                 {"type": "category", "related_page_ids": [(6, 0, [])]}
             )
+
+    def test_editor_search_related_set_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("id", "in", (procedure | guide).ids), ("related_page_ids", "!=", False)]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_not_set_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("id", "in", (procedure | guide).ids), ("related_page_ids", "=", False)]
+        )
+        self.assertEqual(pages, procedure)
+
+    def test_editor_search_related_old_operator_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("id", "in", (procedure | guide).ids), ("related_page_ids", "<>", False)]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_by_name_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [
+                ("id", "in", (procedure | guide).ids),
+                ("related_page_ids", "ilike", "Law"),
+            ]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_in_ids_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("related_page_ids", "in", (hidden_law | law).ids)]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_equal_id_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("related_page_ids", "=", hidden_law.id)]
+        )
+        self.assertFalse(pages)
+
+    def test_editor_search_related_not_in_ids_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [
+                ("id", "in", (procedure | guide).ids),
+                ("related_page_ids", "not in", (hidden_law | law).ids),
+            ]
+        )
+        self.assertEqual(pages, procedure)
+
+    def test_editor_search_related_not_equal_id_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("id", "=", procedure.id), ("related_page_ids", "!=", hidden_law.id)]
+        )
+        self.assertEqual(pages, procedure)
+
+    def test_editor_search_related_child_of_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("related_page_ids", "child_of", self.category.id)]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_parent_of_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law", parent_id=hidden_law.id)
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("related_page_ids", "parent_of", law.id)]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_any_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("related_page_ids", "any", [("id", "in", (hidden_law | law).ids)])]
+        )
+        self.assertEqual(pages, guide)
+
+    def test_editor_search_related_not_any_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        pages = self._as_user(self.editor, self.page_model).search(
+            [
+                ("id", "in", (procedure | guide).ids),
+                ("related_page_ids", "not any", [("id", "in", (hidden_law | law).ids)]),
+            ]
+        )
+        self.assertEqual(pages, procedure)
+
+    def test_editor_count_related_set_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        count = self._as_user(self.editor, self.page_model).search_count(
+            [("id", "in", (procedure | guide).ids), ("related_page_ids", "!=", False)]
+        )
+        self.assertEqual(count, 1)
+
+    def test_editor_group_related_set_ignores_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        guide = self._create_page(name="Guide")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        guide.write({"related_page_ids": [(4, law.id)]})
+        groups = self._as_user(self.editor, self.page_model).read_group(
+            [("id", "in", (procedure | guide).ids), ("related_page_ids", "!=", False)],
+            ["type"],
+            ["type"],
+        )
+        self.assertEqual([group["type_count"] for group in groups], [1])
+        # opening the group in the list searches the domain as it was given
+        self.assertEqual(
+            groups[0]["__domain"],
+            [
+                "&",
+                "&",
+                ("id", "in", (procedure | guide).ids),
+                ("related_page_ids", "!=", False),
+                ("type", "=", "content"),
+            ],
+        )
+
+    def test_editor_search_related_set_finds_archived_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        law = self._create_page(name="Law")
+        procedure.write({"related_page_ids": [(4, law.id)]})
+        self._archive_page(law)
+        pages = self._as_user(self.editor, self.page_model).search(
+            [("id", "=", procedure.id), ("related_page_ids", "!=", False)]
+        )
+        self.assertEqual(pages, procedure)
+
+    def test_superuser_search_related_set_finds_hidden_related_document(self):
+        procedure = self._create_page(name="Procedure")
+        hidden_law = self._create_page(
+            name="Hidden Law", company_id=self.other_company.id
+        )
+        procedure.write({"related_page_ids": [(4, hidden_law.id)]})
+        pages = self.page_model.search(
+            [("id", "=", procedure.id), ("related_page_ids", "!=", False)]
+        )
+        self.assertEqual(pages, procedure)

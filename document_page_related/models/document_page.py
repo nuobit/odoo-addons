@@ -2,8 +2,11 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import collections.abc
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.osv import expression
 
 
 class DocumentPage(models.Model):
@@ -93,6 +96,15 @@ class DocumentPage(models.Model):
         self.invalidate_recordset(["related_page_ids"])
         return super().copy_data(default)
 
+    @api.model
+    def _where_calc(self, domain, active_test=True):
+        # A search on the list finds the links to pages the user can read, archived
+        # ones included, as Many2many.read finds them. read_group sends the browser
+        # the domain it was given with each group: the changed leaves go in a new
+        # list, as a query cannot be sent there
+        domain = [self._get_readable_related_pages_leaf(element) for element in domain]
+        return super()._where_calc(domain, active_test=active_test)
+
     def action_open_page(self):
         self.ensure_one()
         action = self.get_formview_action()
@@ -156,3 +168,38 @@ class DocumentPage(models.Model):
                 "UPDATE document_page SET write_date = write_date WHERE id IN %s",
                 (tuple(page_ids),),
             )
+
+    @api.model
+    def _get_readable_related_pages_leaf(self, element):
+        # Odoo matches ids, or False, against the table of links, which also holds
+        # the links to pages hidden from the user: the leaf is matched against the
+        # pages that the user can read instead. A name and the domain of any are
+        # searched as the user already
+        if not expression.is_leaf(element) or element[0] != "related_page_ids":
+            return element
+        left, operator, right = expression.normalize_leaf(element)
+        if operator in ("child_of", "parent_of"):
+            # Odoo looks for these pages as the superuser, and any as the user
+            return (left, "any", [("id", operator, right)])
+        if operator in ("any", "not any") or isinstance(right, str):
+            return element
+        if right is False:
+            # != False asks for some link and = False for none: to a page that the
+            # user can read
+            in_operator = (
+                "in" if operator in expression.NEGATIVE_TERM_OPERATORS else "not in"
+            )
+            return (left, in_operator, self._get_readable_pages_query([]))
+        # One id or any iterable of ids, a set or a query too: as a list
+        ids = list(right) if isinstance(right, collections.abc.Iterable) else [right]
+        return (left, operator, self._get_readable_pages_query([("id", "in", ids)]))
+
+    @api.model
+    def _get_readable_pages_query(self, domain):
+        # The pages of the domain that the user can read, as Many2many.read finds
+        # them in the database: the record rules decide, and archived pages count.
+        # For the superuser _apply_ir_rules adds nothing: the constraint's searches
+        # find every link
+        query = self._where_calc(domain, active_test=False)
+        self._apply_ir_rules(query, "read")
+        return query
