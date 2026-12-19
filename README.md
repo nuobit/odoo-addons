@@ -1,6 +1,6 @@
 
 
-# odoo-addons
+# NuoBiT Odoo Addons
 <!-- /!\ Non OCA Context : Set here the badge of your runbot / runboat instance. -->
 [![Pre-commit Status](https://github.com/nuobit/odoo-addons/actions/workflows/pre-commit.yml/badge.svg?branch=19.0)](https://github.com/nuobit/odoo-addons/actions/workflows/pre-commit.yml?query=branch%3A19.0)
 [![Build Status](https://github.com/nuobit/odoo-addons/actions/workflows/test.yml/badge.svg?branch=19.0)](https://github.com/nuobit/odoo-addons/actions/workflows/test.yml?query=branch%3A19.0)
@@ -9,7 +9,7 @@
 
 <!-- /!\ do not modify above this line -->
 
-Odoo Addons
+Odoo addons developed by NuoBiT Solutions SL.
 
 <!-- /!\ do not modify below this line -->
 
