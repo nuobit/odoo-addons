@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+     License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl). -->
+<odoo>
+    <record id="view_company_form" model="ir.ui.view">
+        <field name="name">res.company.form</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form" />
+        <field name="arch" type="xml">
+            <!-- Right under the company's name, labeled as Odoo labels the name -->
+            <xpath expr="//h1[field[@name='name']]" position="after">
+                <label for="trade_name" />
+                <field name="trade_name" />
+            </xpath>
+        </field>
+    </record>
+</odoo>
