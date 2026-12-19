@@ -2,9 +2,9 @@
 
 # odoo-addons
 <!-- /!\ Non OCA Context : Set here the badge of your runbot / runboat instance. -->
-[![Pre-commit Status](https://github.com/nuobit/odoo-addons/actions/workflows/pre-commit.yml/badge.svg?branch=19.0)](https://github.com/nuobit/odoo-addons/actions/workflows/pre-commit.yml?query=branch%3A19.0)
-[![Build Status](https://github.com/nuobit/odoo-addons/actions/workflows/test.yml/badge.svg?branch=19.0)](https://github.com/nuobit/odoo-addons/actions/workflows/test.yml?query=branch%3A19.0)
-[![codecov](https://codecov.io/gh/nuobit/odoo-addons/branch/19.0/graph/badge.svg)](https://codecov.io/gh/nuobit/odoo-addons)
+[![Pre-commit Status](https://github.com/NuoBiT/odoo-addons/actions/workflows/pre-commit.yml/badge.svg?branch=19.0)](https://github.com/NuoBiT/odoo-addons/actions/workflows/pre-commit.yml?query=branch%3A19.0)
+[![Build Status](https://github.com/NuoBiT/odoo-addons/actions/workflows/test.yml/badge.svg?branch=19.0)](https://github.com/NuoBiT/odoo-addons/actions/workflows/test.yml?query=branch%3A19.0)
+[![codecov](https://codecov.io/gh/NuoBiT/odoo-addons/branch/19.0/graph/badge.svg)](https://codecov.io/gh/NuoBiT/odoo-addons)
 <!-- /!\ Non OCA Context : Set here the badge of your translation instance. -->
 
 <!-- /!\ do not modify above this line -->

@@ -88,5 +88,5 @@ jobs:
         run: oca_export_and_push_pot "https://x-access-token:${GIT_PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
         env:
           GIT_PUSH_TOKEN: ${{ secrets.GIT_PUSH_TOKEN }}
-        if: matrix.makepot == 'true' && github.event_name == 'push' && github.repository_owner == 'nuobit'
+        if: matrix.makepot == 'true' && github.event_name == 'push' && github.repository_owner == 'NuoBiT'
 

@@ -15,13 +15,13 @@ include_wkhtmltopdf: false
 odoo_test_flavor: Both
 odoo_version: 19.0
 org_name: NuoBiT Solutions SL
-org_slug: nuobit
+org_slug: NuoBiT
 postgres_image: ''
 rebel_module_groups: []
 repo_description: Odoo Addons
 repo_name: odoo-addons
 repo_slug: odoo-addons
-repo_website: https://github.com/nuobit/odoo-addons
+repo_website: https://github.com/NuoBiT/odoo-addons
 use_pyproject_toml: true
 use_ruff: true
 
