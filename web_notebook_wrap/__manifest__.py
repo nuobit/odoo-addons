@@ -3,10 +3,10 @@
 
 {
     "name": "Web notebook wrap",
-    "summary": "This module inherit from notebook to wrap the content",
+    "summary": "Wrap the tabs of notebooks onto more lines instead of scrolling",
     "author": "NuoBiT Solutions SL",
     "category": "Reporting",
-    "version": "16.0.1.0.0",
+    "version": "16.0.1.0.1",
     "license": "AGPL-3",
     "website": "https://github.com/nuobit/odoo-addons",
     "external_dependencies": {

@@ -26,12 +26,20 @@ Web notebook wrap
 
 |badge1| |badge2| |badge3|
 
-This module inherit from notebook to wrap the content.
+This module wraps the tabs of a notebook onto as many lines as they need,
+instead of keeping them on one line that scrolls sideways.
 
 **Table of contents**
 
 .. contents::
    :local:
+
+Known issues / Roadmap
+======================
+
+* If another module keeps the tabs of a notebook on one line on purpose, with a
+  style rule that outweighs this module's or with a tab list that is not a
+  Bootstrap nav, those tabs stay on one line.
 
 Bug Tracker
 ===========
