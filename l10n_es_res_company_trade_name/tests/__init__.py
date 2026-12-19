@@ -1,0 +1,1 @@
+from . import test_l10n_es_res_company_trade_name
