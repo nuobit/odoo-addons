@@ -5,16 +5,20 @@
     "name": "Document Page Related Documents",
     "summary": "Relate a document page to other document pages "
     "and open them from its form.",
-    "version": "14.0.1.0.0",
+    "version": "18.0.1.0.0",
     "license": "AGPL-3",
-    "author": "NuoBiT Solutions, S.L.",
+    "author": "NuoBiT Solutions SL",
     "website": "https://github.com/NuoBiT/odoo-addons",
     "category": "Knowledge Management",
     "depends": [
         "document_page",
     ],
     "data": [
-        "views/assets.xml",
         "views/document_page_views.xml",
     ],
+    "assets": {
+        "web.assets_tests": [
+            "document_page_related/static/tests/tours/document_page_related_tour.esm.js",
+        ],
+    },
 }

@@ -2,38 +2,42 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import json
-
 from lxml import etree
 
 from odoo.exceptions import AccessError, ValidationError
-from odoo.tests.common import Form, TransactionCase, tagged
+from odoo.tests import Form, tagged
 from odoo.tools.safe_eval import safe_eval
+
+from odoo.addons.base.tests.common import BaseCommon
 
 
 @tagged("post_install", "-at_install")
-class TestDocumentPageRelated(TransactionCase):
-    def setUp(self):
-        super().setUp()
+class TestDocumentPageRelated(BaseCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
         # the tests check English messages
-        self.env = self.env(context=dict(self.env.context, lang="en_US"))
-        self.page_model = self.env["document.page"]
-        self.category = self.page_model.create(
+        cls.env = cls.env(context=dict(cls.env.context, lang="en_US"))
+        cls.page_model = cls.env["document.page"]
+        cls.category = cls.page_model.create(
             {"name": "Test Category", "type": "category"}
         )
-        self.other_company = self.env["res.company"].create({"name": "Other Company"})
-        self.editor = self._create_user(
+        cls.other_company = cls.env["res.company"].create({"name": "Other Company"})
+        cls.editor = cls._create_user(
             "editor_test", "document_page.group_document_editor"
         )
-        self.reader = self._create_user("reader_test", "knowledge.group_document_user")
+        cls.reader = cls._create_user(
+            "reader_test", "document_knowledge.group_document_user"
+        )
 
-    def _create_user(self, login, group):
-        return self.env["res.users"].create(
+    @classmethod
+    def _create_user(cls, login, group):
+        return cls.env["res.users"].create(
             {
                 "name": login,
                 "login": login,
-                "email": "%s@example.com" % login,
-                "groups_id": [(6, 0, [self.env.ref(group).id])],
+                "email": f"{login}@example.com",
+                "groups_id": [(6, 0, [cls.env.ref(group).id])],
             }
         )
 
@@ -52,21 +56,20 @@ class TestDocumentPageRelated(TransactionCase):
     def _archive_page(self, page):
         # Archived below the ORM: modules installed in the same database may add
         # rules to archiving, and these tests only need an archived page
-        page.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE document_page SET active = FALSE WHERE id = %s", (page.id,)
         )
-        page.invalidate_cache(fnames=["active"], ids=page.ids)
+        page.invalidate_recordset(["active"])
 
     def _as_user(self, user, page):
         # each request of a user starts with nothing pending and an empty cache
-        page.flush()
-        page.invalidate_cache()
+        self.env.invalidate_all()
         return page.with_user(user)
 
     def _get_all_related_pages(self, page):
         # in the database: archived and hidden from the editor included
-        page.invalidate_cache()
+        self.env.invalidate_all()
         return page.sudo().with_context(active_test=False).related_page_ids
 
     def test_reader_sees_related_documents_tab_last_on_documents(self):
@@ -83,35 +86,33 @@ class TestDocumentPageRelated(TransactionCase):
                 """,
             }
         )
-        arch = self.page_model.with_user(self.reader).fields_view_get(view_type="form")[
-            "arch"
-        ]
+        arch = self.page_model.with_user(self.reader).get_view(view_type="form")["arch"]
         tabs = etree.fromstring(arch).xpath("//notebook/page")
         self.assertIn("later", [tab.get("name") for tab in tabs])
         self.assertEqual(tabs[-1].get("name"), "related_documents")
         # the tab shows on documents and hides on categories
-        invisible = json.loads(tabs[-1].get("modifiers"))["invisible"]
+        invisible = tabs[-1].get("invisible")
         law = self._create_page(name="Law")
-        self.assertFalse(law.filtered_domain(invisible))
-        self.assertEqual(self.category.filtered_domain(invisible), self.category)
+        self.assertFalse(safe_eval(invisible, {"type": law.type}))
+        self.assertTrue(safe_eval(invisible, {"type": self.category.type}))
 
     def test_dialog_to_add_lists_and_searches_as_the_documents_menu(self):
-        arch = self.page_model.fields_view_get(view_type="form")["arch"]
+        arch = self.page_model.get_view(view_type="form")["arch"]
         field = etree.fromstring(arch).xpath("//field[@name='related_page_ids']")[0]
         # the dialog loads its views with the context of the field
         views = self.page_model.with_context(
             **safe_eval(field.get("context"))
-        ).load_views([[False, "list"], [False, "search"]])["fields_views"]
+        ).get_views([[False, "list"], [False, "search"]])["views"]
         self.assertEqual(
-            views["list"]["view_id"], self.env.ref("document_page.view_wiki_tree").id
+            views["list"]["id"], self.env.ref("document_page.view_wiki_tree").id
         )
         self.assertEqual(
-            views["search"]["view_id"],
+            views["search"]["id"],
             self.env.ref("document_page.view_wiki_filter").id,
         )
 
     def test_arrow_opens_the_document_without_the_dialog_views(self):
-        arch = self.page_model.fields_view_get(view_type="form")["arch"]
+        arch = self.page_model.get_view(view_type="form")["arch"]
         field = etree.fromstring(arch).xpath("//field[@name='related_page_ids']")[0]
         law = self._create_page(name="Law")
         # the web client calls the button of a line with the context of the field
@@ -203,7 +204,7 @@ class TestDocumentPageRelated(TransactionCase):
         versions = history.search(domain)
         self.assertTrue(versions)
         self._as_user(self.editor, procedure).write({"related_page_ids": [(4, law.id)]})
-        procedure.flush()
+        self.env.flush_all()
         self.assertEqual(history.search(domain), versions)
 
     def test_editor_edit_keeps_related_document_hidden_from_editor(self):
@@ -275,7 +276,7 @@ class TestDocumentPageRelated(TransactionCase):
             {"related_page_ids": [(6, 0, [guide.id])]}
         )
         law.action_unarchive()
-        procedure.invalidate_cache()
+        self.env.invalidate_all()
         self.assertEqual(procedure.related_page_ids, guide | law)
 
     def test_deleted_related_document_leaves_the_others(self):

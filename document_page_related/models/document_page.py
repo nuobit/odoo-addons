@@ -2,7 +2,7 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 
@@ -33,11 +33,13 @@ class DocumentPage(models.Model):
             )
             if page in citing_pages:
                 raise ValidationError(
-                    _("A document cannot be related to itself: %s", page.display_name)
+                    self.env._(
+                        "A document cannot be related to itself: %s", page.display_name
+                    )
                 )
             if has_related_categories:
                 raise ValidationError(
-                    _(
+                    self.env._(
                         "%s cannot be related to a category. Remove the categories "
                         "from its list first; some may be archived or hidden from you.",
                         page.display_name,
@@ -45,7 +47,7 @@ class DocumentPage(models.Model):
                 )
             if page.type != "content" and has_related_pages:
                 raise ValidationError(
-                    _(
+                    self.env._(
                         "%s has related documents, so it cannot be a category. Remove "
                         "them first; some may be archived or hidden from you.",
                         page.display_name,
@@ -53,7 +55,7 @@ class DocumentPage(models.Model):
                 )
             if page.type != "content" and citing_pages:
                 raise ValidationError(
-                    _(
+                    self.env._(
                         "%s is a related document of other documents, so it cannot be "
                         "a category. Remove it from their lists first; some of those "
                         "documents may be archived or hidden from you.",
@@ -66,17 +68,17 @@ class DocumentPage(models.Model):
             return super().write(vals)
         # A new list replaces the links that the writer can read: the cache, which
         # the users of a transaction share, may hold those that another user reads
-        self.invalidate_cache(["related_page_ids"], self.ids)
+        self.invalidate_recordset(["related_page_ids"])
         res = super().write(vals)
         # and after the save it holds only the writer's: whoever reads it next,
         # the superuser included, reads it from the database again
-        self.invalidate_cache(["related_page_ids"], self.ids)
+        self.invalidate_recordset(["related_page_ids"])
         return res
 
     def copy_data(self, default=None):
         # A copy takes the links that the user copying can read, whatever the cache
         # holds
-        self.invalidate_cache(["related_page_ids"], self.ids)
+        self.invalidate_recordset(["related_page_ids"])
         return super().copy_data(default)
 
     def action_open_page(self):
