@@ -19,7 +19,7 @@ class TestDocumentPageRelatedTour(HttpCase):
                 "email": "editor_test@example.com",
                 # the tour looks for English labels
                 "lang": "en_US",
-                "groups_id": [
+                "group_ids": [
                     (6, 0, [cls.env.ref("document_page.group_document_editor").id])
                 ],
             }

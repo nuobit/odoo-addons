@@ -5,7 +5,7 @@
     "name": "Document Page Related Documents",
     "summary": "Relate a document page to other document pages "
     "and open them from its form.",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "license": "AGPL-3",
     "author": "NuoBiT Solutions SL",
     "website": "https://github.com/nuobit/odoo-addons",

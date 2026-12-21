@@ -37,7 +37,7 @@ class TestDocumentPageRelated(BaseCommon):
                 "name": login,
                 "login": login,
                 "email": f"{login}@example.com",
-                "groups_id": [(6, 0, [cls.env.ref(group).id])],
+                "group_ids": [(6, 0, [cls.env.ref(group).id])],
             }
         )
 
@@ -378,15 +378,11 @@ class TestDocumentPageRelated(BaseCommon):
                 "company_id": self.other_company.id,
             }
         )
-        with self.assertRaises(ValidationError) as ctx:
+        # Odoo refuses to link a record that the user cannot read
+        with self.assertRaises(AccessError):
             self._as_user(self.editor, procedure).write(
                 {"related_page_ids": [(4, hidden_category.id)]}
             )
-        self.assertEqual(
-            str(ctx.exception),
-            "Procedure cannot be related to a category. Remove the categories from "
-            "its list first; some may be archived or hidden from you.",
-        )
 
     def test_create_related_to_category_raises(self):
         with self.assertRaises(ValidationError) as ctx:
