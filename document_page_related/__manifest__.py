@@ -8,7 +8,7 @@
     "version": "18.0.1.0.0",
     "license": "AGPL-3",
     "author": "NuoBiT Solutions SL",
-    "website": "https://github.com/NuoBiT/odoo-addons",
+    "website": "https://github.com/nuobit/odoo-addons",
     "category": "Knowledge Management",
     "depends": [
         "document_page",
