@@ -1,7 +1,3 @@
-.. image:: https://odoo-community.org/readme-banner-image
-   :target: https://odoo-community.org/get-involved?utm_source=readme
-   :alt: Odoo Community Association
-
 ===============================
 Document Page Related Documents
 ===============================
@@ -17,38 +13,41 @@ Document Page Related Documents
 .. |badge1| image:: https://img.shields.io/badge/maturity-Beta-yellow.png
     :target: https://odoo-community.org/page/development-status
     :alt: Beta
-.. |badge2| image:: https://img.shields.io/badge/license-AGPL--3-blue.png
+.. |badge2| image:: https://img.shields.io/badge/licence-AGPL--3-blue.png
     :target: http://www.gnu.org/licenses/agpl-3.0-standalone.html
     :alt: License: AGPL-3
 .. |badge3| image:: https://img.shields.io/badge/github-NuoBiT%2Fodoo--addons-lightgray.png?logo=github
-    :target: https://github.com/NuoBiT/odoo-addons/tree/14.0/document_page_related
+    :target: https://github.com/NuoBiT/odoo-addons/tree/18.0/document_page_related
     :alt: NuoBiT/odoo-addons
 
 |badge1| |badge2| |badge3|
 
-This module adds a *Related Documents* tab to the form of a document (not of
-a category), as its last tab. In it, the users who can edit the document add
-other documents that complement it, such as a law, a bibliography or another
-procedure, and remove them.
+This module adds a *Related Documents* tab to the form of a document
+(not of a category), as its last tab. In it, the users who can edit the
+document add other documents that complement it, such as a law, a
+bibliography or another procedure, and remove them.
 
 Behavior:
 
-* Only documents can be related: never a category, and never the document
-  itself. A document that has related documents, or that other documents list,
-  cannot be turned into a category.
-* The relation is one way: the tab of a document does not show the documents
-  that list it.
-* The arrow of a line opens that document in the same tab; the breadcrumbs
-  lead back. Like any button that runs on the server, it saves the document
-  first, its pending changes included.
-* Each user sees only the related documents they can read. The others do not
-  appear, and editing the list does not remove them. Archived documents do
-  not appear either; they appear again when they are unarchived.
-* The list is not part of the history of the document: changing it creates
-  no new version and, with *Document Page Approval*, no change request.
-* A copy of a document keeps its related documents, the archived ones
-  included, except those that the user making the copy cannot read. A copy of
-  a related document is not related to the documents that list the original.
+- Only documents can be related: never a category, and never the
+  document itself. A document that has related documents, or that other
+  documents list, cannot be turned into a category.
+- The relation is one way: the tab of a document does not show the
+  documents that list it.
+- The arrow of a line opens that document in the same tab; the
+  breadcrumbs lead back. Like any button that runs on the server, it
+  saves the document first, its pending changes included.
+- Each user sees only the related documents they can read. The others do
+  not appear, and editing the list does not remove them. Archived
+  documents do not appear either; they appear again when they are
+  unarchived.
+- The list is not part of the history of the document: changing it
+  creates no new version and, with *Document Page Approval*, no change
+  request.
+- A copy of a document keeps its related documents, the archived ones
+  included, except those that the user making the copy cannot read. A
+  copy of a related document is not related to the documents that list
+  the original.
 
 **Table of contents**
 
@@ -58,27 +57,28 @@ Behavior:
 Known issues / Roadmap
 ======================
 
-* Two changes at the same time, one that adds a document to a list and one that
-  turns that document into a category, are both accepted, and the list is left
-  with a category: until it is taken out of the list, every save that changes
-  the list is refused. The form does not offer the change of type: only an
-  import, the API or another module can make it.
-* As with any many2many field, Odoo does not check that the user can read the
-  record they link by its id. Through the API or an import, an editor can add a
-  document they cannot read: it is not shown to them, but they learn whether
-  the id belongs to a document, and that document cannot be turned into a
-  category while it is in the list.
-* A search on the list through the API tells a user that a document has related
-  documents they cannot read and, by their id, which ones. Their names and
-  contents stay hidden.
-* The arrow opens nothing on a document whose form cannot be saved: the form
-  requires the content and the name and summary of the current version, and
-  the arrow saves the form first. With *Document Page Approval* the three stay
-  empty until a version is approved: while the first change waits for
-  approval, or after it is cancelled. The approval module's own *Change
-  Requests* button fails there the same way. With or without that module, a
-  current version saved with no name or summary, through an import or the API,
-  does the same.
+- Two changes at the same time, one that adds a document to a list and
+  one that turns that document into a category, are both accepted, and
+  the list is left with a category: until it is taken out of the list,
+  every save that changes the list is refused. The form does not offer
+  the change of type: only an import, the API or another module can make
+  it.
+- As with any many2many field, Odoo does not check that the user can
+  read the record they link by its id. Through the API or an import, an
+  editor can add a document they cannot read: it is not shown to them,
+  but they learn whether the id belongs to a document, and that document
+  cannot be turned into a category while it is in the list.
+- A search on the list through the API tells a user that a document has
+  related documents they cannot read and, by their id, which ones. Their
+  names and contents stay hidden.
+- The arrow opens nothing on a document whose form cannot be saved: the
+  form requires the content and the name and summary of the current
+  version, and the arrow saves the form first. With *Document Page
+  Approval* the three stay empty until a version is approved: while the
+  first change waits for approval, or after it is cancelled. The
+  approval module's own *Change Requests* button fails there the same
+  way. With or without that module, a current version saved with no name
+  or summary, through an import or the API, does the same.
 
 Bug Tracker
 ===========
@@ -86,7 +86,7 @@ Bug Tracker
 Bugs are tracked on `GitHub Issues <https://github.com/NuoBiT/odoo-addons/issues>`_.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-`feedback <https://github.com/NuoBiT/odoo-addons/issues/new?body=module:%20document_page_related%0Aversion:%2014.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
+`feedback <https://github.com/NuoBiT/odoo-addons/issues/new?body=module:%20document_page_related%0Aversion:%2018.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
 
 Do not contact contributors directly about support or help with technical issues.
 
@@ -94,22 +94,22 @@ Credits
 =======
 
 Authors
-~~~~~~~
+-------
 
 * NuoBiT Solutions
 * S.L.
 
 Contributors
-~~~~~~~~~~~~
+------------
 
-* `NuoBiT Solutions SL <https://www.nuobit.com>`__:
+- `NuoBiT Solutions SL <https://www.nuobit.com>`__:
 
-  * Deniz Gallo <dgallo@nuobit.com>
-  * Eric Antones <eantones@nuobit.com>
+  - Deniz Gallo <dgallo@nuobit.com>
+  - Eric Antones <eantones@nuobit.com>
 
 Maintainers
-~~~~~~~~~~~
+-----------
 
-This module is part of the `NuoBiT/odoo-addons <https://github.com/NuoBiT/odoo-addons/tree/14.0/document_page_related>`_ project on GitHub.
+This module is part of the `NuoBiT/odoo-addons <https://github.com/NuoBiT/odoo-addons/tree/18.0/document_page_related>`_ project on GitHub.
 
 You are welcome to contribute.
