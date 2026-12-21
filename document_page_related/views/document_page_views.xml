@@ -14,14 +14,14 @@
                 <page
                     name="related_documents"
                     string="Related Documents"
-                    attrs="{'invisible': [('type', '!=', 'content')]}"
+                    invisible="type != 'content'"
                 >
                     <field
                         name="related_page_ids"
-                        context="{'tree_view_ref': 'document_page.view_wiki_tree', 'search_view_ref': 'document_page.view_wiki_filter'}"
-                        options="{'no_create': True}"
+                        context="{'list_view_ref': 'document_page.view_wiki_tree', 'search_view_ref': 'document_page.view_wiki_filter'}"
+                        options="{'create': False}"
                     >
-                        <tree>
+                        <list>
                             <field name="name" />
                             <field name="parent_id" />
                             <!-- an icon only: in a list row the string would be shown beside it, the title is its tooltip -->
@@ -31,7 +31,7 @@
                                 icon="fa-arrow-right"
                                 title="Open"
                             />
-                        </tree>
+                        </list>
                     </field>
                 </page>
             </xpath>

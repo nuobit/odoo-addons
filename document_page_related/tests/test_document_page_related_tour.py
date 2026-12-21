@@ -6,11 +6,12 @@ from odoo.tests import HttpCase, tagged
 
 @tagged("post_install", "-at_install")
 class TestDocumentPageRelatedTour(HttpCase):
-    def setUp(self):
-        super().setUp()
-        self.page_model = self.env["document.page"]
-        self.category = self.page_model.create({"name": "Quality", "type": "category"})
-        self.env["res.users"].create(
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.page_model = cls.env["document.page"]
+        cls.category = cls.page_model.create({"name": "Quality", "type": "category"})
+        cls.env["res.users"].create(
             {
                 "name": "editor_test",
                 "login": "editor_test",
@@ -19,7 +20,7 @@ class TestDocumentPageRelatedTour(HttpCase):
                 # the tour looks for English labels
                 "lang": "en_US",
                 "groups_id": [
-                    (6, 0, [self.env.ref("document_page.group_document_editor").id])
+                    (6, 0, [cls.env.ref("document_page.group_document_editor").id])
                 ],
             }
         )
@@ -42,11 +43,10 @@ class TestDocumentPageRelatedTour(HttpCase):
         self._create_page("Guide")
         action = self.env.ref("document_page.action_page")
         self.start_tour(
-            "/web#action=%d&id=%d&model=document.page&view_type=form"
-            % (action.id, procedure.id),
+            f"/odoo/action-{action.id}/{procedure.id}",
             "document_page_related_tour",
             login="editor_test",
             timeout=120,
         )
-        procedure.invalidate_cache()
+        self.env.invalidate_all()
         self.assertEqual(procedure.related_page_ids, law)
