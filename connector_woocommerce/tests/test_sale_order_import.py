@@ -540,8 +540,8 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         self.assertEqual(
             error.exception.args[0],
             "2 contacts have the Name WooCommerce buyer, which must belong to one "
-            "contact only:\n- %s WooCommerce buyer\n- %s WooCommerce buyer"
-            % (first.id, second.id),
+            f"contact only:\n- {first.id} WooCommerce buyer"
+            f"\n- {second.id} WooCommerce buyer",
         )
 
     def test_delivery_to_another_name_hangs_from_the_order_customer(self):
@@ -749,8 +749,8 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         result = self._import_order(order)
         self.assertEqual(
             result,
-            "The Order %s is already imported -> Update not allowed"
-            % sale.display_name,
+            f"The Order {sale.display_name} is already imported "
+            "-> Update not allowed",
         )
         self.assertEqual(self._all_contacts(), contacts)
         self.assertEqual(self._imported_order(order), sale)
@@ -777,8 +777,8 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         result = self._import_order(order)
         self.assertEqual(
             result,
-            "The Order %s is already imported -> Update not allowed"
-            % sale.display_name,
+            f"The Order {sale.display_name} is already imported "
+            "-> Update not allowed",
         )
         self.assertEqual(self._all_contacts(), contacts)
 
@@ -909,9 +909,9 @@ class TestSaleOrderImportVatCheck(WooCommerceSaleOrderImportCase):
             self._import_order(order)
         self.assertEqual(
             error.exception.args[0],
-            "Odoo refuses the Tax ID B12345674 of the customer %s WooCommerce buyer, "
-            "which it copies to each new address under the customer. Correct it on "
-            "the customer and import the order again." % customer.id,
+            f"Odoo refuses the Tax ID B12345674 of the customer {customer.id} "
+            "WooCommerce buyer, which it copies to each new address under the "
+            "customer. Correct it on the customer and import the order again.",
         )
 
     def test_found_customer_whose_vat_odoo_accepts_gets_its_order_and_address(self):

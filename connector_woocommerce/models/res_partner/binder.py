@@ -51,7 +51,7 @@ class WooCommerceResPartnerBinder(Component):
                     "value": ", ".join(values.values()),
                 }
                 + "".join(
-                    "\n- %s %s" % (partner.id, partner.display_name)
+                    f"\n- {partner.id} {partner.display_name}"
                     for partner in partners.sorted("id")
                 )
             )
