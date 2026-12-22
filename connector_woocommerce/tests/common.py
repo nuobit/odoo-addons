@@ -392,12 +392,16 @@ class WooCommerceSaleOrderImportCase(WooCommerceCase):
         """Import ``order`` as its job does, the shop's API answering with it,
         and return what the job returns."""
         with self.backend.work_on("woocommerce.sale.order") as work:
-            adapter = work.component(usage="backend.adapter")
-        # The adapter reorganizes what it reads in place: each read gets a copy
-        with patch.object(
-            type(adapter),
-            "_exec",
-            side_effect=lambda *args, **kwargs: [copy.deepcopy(order)],
+            adapter = work.component(usage="adapter")
+        # The adapter reorganizes what it reads in place: each read gets a copy.
+        # The binder commits at each import, which the cursor of a test refuses
+        with (
+            patch.object(
+                type(adapter),
+                "_exec",
+                side_effect=lambda *args, **kwargs: [copy.deepcopy(order)],
+            ),
+            patch.object(self.env.cr, "commit"),
         ):
             return self.env["woocommerce.sale.order"].import_record(
                 self.backend, [order["id"]], fields.Datetime.now()
