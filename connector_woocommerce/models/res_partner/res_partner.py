@@ -36,8 +36,9 @@ class Partner(models.Model):
     def _handle_first_contact_creation(self):
         # An address the WooCommerce import creates gives nothing to its
         # parent (woocommerce.res.partner's create)
-        if not self.env.context.get("woocommerce_skip_first_contact_address"):
-            super()._handle_first_contact_creation()
+        if self.env.context.get("woocommerce_skip_first_contact_address"):
+            return None
+        return super()._handle_first_contact_creation()
 
     @api.depends(
         "name",
