@@ -19,15 +19,11 @@ class IrRule(models.Model):
     _inherit = "ir.rule"
 
     def _get_rules_contact_id(self):
-        if self.env.su:
-            # No rule applies under sudo, and reading the user there would
-            # build this key again, without end
-            return None
         try:
             return self.env.user.partner_id.id
         except MissingError:
             # A user this transaction cannot see, deleted in it for instance:
-            # as without this module, only a model with rules fails for it
+            # Odoo alone decides what still works for it, as without this module
             return None
 
     def _compute_domain_context_values(self):

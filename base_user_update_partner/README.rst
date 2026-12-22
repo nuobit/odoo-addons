@@ -23,8 +23,8 @@ Base User Update Partner
 |badge1| |badge2| |badge3|
 
 - This module allows modifying the contact related to Users. To do so,
-  you must belong to the 'Change user related partner' group created in
-  Technical Settings.
+  you must belong to the 'Change user related partner' group, listed
+  under 'Extra Rights' on the user form in developer mode.
 
 **Table of contents**
 

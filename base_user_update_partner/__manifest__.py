@@ -5,15 +5,16 @@
 {
     "name": "Base User Update Partner",
     "summary": "This module allows modifying the contact related to Users. To do so, "
-    "you must belong to the 'Change user related partner' group created in Technical "
-    "Settings",
-    "version": "16.0.0.0.0",
+    "you must belong to the 'Change user related partner' group, listed under 'Extra "
+    "Rights' on the user form in developer mode",
+    "version": "19.0.1.0.0",
     "category": "Hidden",
     "author": "NuoBiT Solutions SL",
     "website": "https://github.com/nuobit/odoo-addons",
     "license": "AGPL-3",
     "depends": [
         "base",
+        "web",
     ],
     "data": [
         "security/res_groups_security.xml",

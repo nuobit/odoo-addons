@@ -1,10 +1,12 @@
 # Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from odoo.tests.common import Form, TransactionCase, new_test_user
+from odoo.tests import Form, new_test_user
+
+from odoo.addons.base.tests.common import BaseCommon
 
 
-class TestResUsers(TransactionCase):
+class TestResUsers(BaseCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -14,8 +16,13 @@ class TestResUsers(TransactionCase):
             {
                 "login": "portal_test",
                 "partner_id": cls.old_contact.id,
-                "groups_id": [(6, 0, [cls.env.ref("base.group_portal").id])],
+                "group_ids": [(6, 0, [cls.env.ref("base.group_portal").id])],
             }
+        )
+        cls.user_manager = new_test_user(
+            cls.env,
+            login="user_manager_test",
+            groups="base.group_erp_manager,base.group_partner_manager",
         )
         cls.contact_manager = new_test_user(
             cls.env,
@@ -23,6 +30,21 @@ class TestResUsers(TransactionCase):
             groups="base.group_erp_manager,base.group_partner_manager,"
             "base_user_update_partner.group_user_update_partner",
         )
+
+    def test_group_member_changes_the_contact(self):
+        user = self.portal_user.with_user(self.contact_manager)
+        self.env.invalidate_all()
+        with self.debug_mode(), Form(user, view="base.view_users_form") as user_form:
+            user_form.partner_id = self.new_contact
+        self.assertEqual(self.portal_user.partner_id, self.new_contact)
+
+    def test_contact_is_readonly_outside_the_group(self):
+        user = self.portal_user.with_user(self.user_manager)
+        self.env.invalidate_all()
+        with self.debug_mode(), Form(user, view="base.view_users_form") as user_form:
+            with self.assertRaisesRegex(AssertionError, "readonly field 'partner_id'"):
+                user_form.partner_id = self.new_contact
+        self.assertEqual(self.portal_user.partner_id, self.old_contact)
 
     def test_access_follows_new_contact(self):
         # With the same language and time zone on both contacts the form writes
@@ -104,8 +126,16 @@ class TestResUsers(TransactionCase):
         self.assertEqual(portal_user.context_get()["tz"], "Europe/Paris")
 
     def test_deleted_user_still_searches_models_without_rules(self):
-        # A user deleted in this transaction has no contact to read; a model with no
-        # rules is still searched as that user, as without this module
+        # A user deleted in this transaction has no contact to read, nor any group; a
+        # model with no rules whose access right names no group is still searched as
+        # that user, as without this module
+        self.env["ir.model.access"].create(
+            {
+                "name": "Countries for every user",
+                "model_id": self.env.ref("base.model_res_country").id,
+                "perm_read": True,
+            }
+        )
         user = new_test_user(self.env, login="deleted_test")
         user_id = user.id
         user.unlink()
