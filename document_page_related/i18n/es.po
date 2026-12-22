@@ -1,0 +1,66 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* document_page_related
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 18.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 10:01+0000\n"
+"PO-Revision-Date: 2026-11-24 08:07+0000\n"
+"Last-Translator: Deniz Gallo <dgallo@nuobit.com>\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: document_page_related
+#. odoo-python
+#: code:addons/document_page_related/models/document_page.py:0
+msgid ""
+"%s cannot be related to a category. Remove the categories from its list "
+"first; some may be archived or hidden from you."
+msgstr ""
+"%s no se puede relacionar con una categoría. Quita primero las categorías de"
+" su lista; algunas pueden estar archivadas u ocultas para ti."
+
+#. module: document_page_related
+#. odoo-python
+#: code:addons/document_page_related/models/document_page.py:0
+msgid ""
+"%s has related documents, so it cannot be a category. Remove them first; "
+"some may be archived or hidden from you."
+msgstr ""
+"%s tiene documentos relacionados, por lo que no puede ser una categoría. "
+"Quítalos primero; algunos pueden estar archivados u ocultos para ti."
+
+#. module: document_page_related
+#. odoo-python
+#: code:addons/document_page_related/models/document_page.py:0
+msgid ""
+"%s is a related document of other documents, so it cannot be a category. "
+"Remove it from their lists first; some of those documents may be archived or"
+" hidden from you."
+msgstr ""
+"%s es un documento relacionado de otros documentos, por lo que no puede ser "
+"una categoría. Quítalo primero de sus listas; algunos de esos documentos "
+"pueden estar archivados u ocultos para ti."
+
+#. module: document_page_related
+#. odoo-python
+#: code:addons/document_page_related/models/document_page.py:0
+msgid "A document cannot be related to itself: %s"
+msgstr "Un documento no puede estar relacionado consigo mismo: %s"
+
+#. module: document_page_related
+#: model_terms:ir.ui.view,arch_db:document_page_related.view_wiki_form
+msgid "Open"
+msgstr "Abrir"
+
+#. module: document_page_related
+#: model:ir.model.fields,field_description:document_page_related.field_document_page__related_page_ids
+#: model_terms:ir.ui.view,arch_db:document_page_related.view_wiki_form
+msgid "Related Documents"
+msgstr "Documentos relacionados"
