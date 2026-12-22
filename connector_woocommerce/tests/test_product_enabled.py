@@ -135,7 +135,7 @@ class TestProductEnabled(WooCommerceCase):
         form = Form(template, view="product.product_template_only_form_view")
         self.assertTrue(form.woocommerce_enabled)
         with self.assertRaisesRegex(
-            AssertionError, "can't write on readonly field woocommerce_enabled"
+            AssertionError, "can't write on readonly field 'woocommerce_enabled'"
         ):
             form.woocommerce_enabled = False
 
