@@ -52,7 +52,7 @@ Authors
 Contributors
 ------------
 
-- [NuoBiT](https://www.nuobit.com):
+- `NuoBiT <https://www.nuobit.com>`__:
 
   - Frank Cespedes <fcespedes@nuobit.com>
   - Deniz Gallo <dgallo@nuobit.com>
