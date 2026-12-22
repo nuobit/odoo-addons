@@ -989,11 +989,11 @@ class TestSaleOrderImportVatCheck(WooCommerceSaleOrderImportCase):
         )
         # A Tax ID without the code of the customer's country, which the check
         # refuses, stored by a path that skips Odoo's checks, as a load by SQL
-        customer.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE res_partner SET vat = %s WHERE id = %s", ("B12345674", customer.id)
         )
-        customer.invalidate_cache(["vat"], customer.ids)
+        customer.invalidate_recordset(["vat"])
         order = self._shop_order(
             30001,
             billing=self._address_block(
