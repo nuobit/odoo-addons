@@ -10,7 +10,7 @@ class SaleOrderLineBinder(Component):
 
     _apply_on = "woocommerce.sale.order.line"
 
-    external_id = ["id", "order_id"]
+    external_id = ["id"]
     internal_id = [
         "woocommerce_order_line_id",
         # "woocommerce_sale_order_id",
