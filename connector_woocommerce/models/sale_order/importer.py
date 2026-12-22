@@ -86,8 +86,11 @@ class WooCommerceSaleOrderImporter(Component):
             # now that its addresses exist
             customer.property_account_position_id = self.env[
                 "account.fiscal.position"
-            ].get_fiscal_position(
-                customer.id, customer.address_get(["delivery"])["delivery"]
+            ]._get_fiscal_position(
+                customer,
+                self.env["res.partner"].browse(
+                    customer.address_get(["delivery"])["delivery"]
+                ),
             )
         # Products
         # We have done this so that a product can be linked with external id or sku

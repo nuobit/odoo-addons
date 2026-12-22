@@ -213,9 +213,11 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
                 "country_id": self.env.ref("base.fr").id,
             }
         )
+        # Odoo selects no fiscal position for a customer without a country
         customer = self.env["res.partner"].create(
             {
                 "name": "WooCommerce buyer",
+                "country_id": self.env.ref("base.es").id,
                 "child_ids": [(0, 0, {"name": "WooCommerce contact person"})],
             }
         )

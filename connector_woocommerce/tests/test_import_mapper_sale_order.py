@@ -116,11 +116,9 @@ class TestImportMapperSaleOrder(WooCommerceCase):
     def test_order_without_active_pricelist_gets_the_company_default_one(self):
         self.backend.discount_pricelist_id = False
         self._archive_the_company_pricelists()
-        self.env["ir.property"]._set_default(
-            "property_product_pricelist",
-            "res.partner",
-            self.other_pricelist,
-            self.env.company,
+        self.env["ir.config_parameter"].set_param(
+            f"res.partner.property_product_pricelist_{self.env.company.id}",
+            self.other_pricelist.id,
         )
         values = self._order_values(billing=self._bound_billing())
         self.assertEqual(values["pricelist_id"], self.other_pricelist.id)
@@ -131,12 +129,8 @@ class TestImportMapperSaleOrder(WooCommerceCase):
         # that default leaves it none
         self.backend.discount_pricelist_id = False
         self._archive_the_company_pricelists()
-        self.env["ir.property"].search(
-            [
-                ("fields_id.model", "=", "res.partner"),
-                ("fields_id.name", "=", "property_product_pricelist"),
-                ("res_id", "=", False),
-            ]
+        self.env["ir.config_parameter"].search(
+            [("key", "=like", "res.partner.property_product_pricelist%")]
         ).unlink()
         with self.assertRaisesRegex(ValidationError, "gets no pricelist"):
             self._order_values(billing=self._bound_billing())

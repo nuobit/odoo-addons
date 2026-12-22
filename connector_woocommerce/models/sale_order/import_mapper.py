@@ -85,19 +85,6 @@ class WooCommerceSaleOrderImportMapper(Component):
     def shipping(self, record):
         return {"partner_shipping_id": self._get_delivery_partner(record).id}
 
-    @only_create
-    @mapping
-    def fiscal_position(self, record):
-        # Odoo selects it when a user sets the order's partners, which a
-        # creation by code does not do: the import asks Odoo's own selection
-        # for the order's customer and its delivery address
-        invoice_address = self._get_billing_partner(record)
-        fiscal_position = self.env["account.fiscal.position"].get_fiscal_position(
-            (invoice_address.parent_id or invoice_address).id,
-            self._get_delivery_partner(record).id,
-        )
-        return {"fiscal_position_id": fiscal_position.id}
-
     @mapping
     def payment_method(self, record):
         payment_mode = self.backend_record._get_payment_mode(record["payment_method"])

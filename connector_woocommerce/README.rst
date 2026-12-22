@@ -89,8 +89,8 @@ Known issues / Roadmap
   Odoo copies a customer's fiscal position to its addresses, and takes
   the delivery address's first. This does not happen when the second
   buyer's VAT number starts with the same EU country code as the
-  company's: Odoo then reads the customer's own address. The binding's
-  key is to change.
+  company's and both are in the same country: Odoo then reads the
+  customer's own address. The binding's key is to change.
 - A block whose address lost its binding is found again by the contact's
   own address hash only when the block's company is its customer's name:
   the contact's hash takes the customer's name where the block's takes
