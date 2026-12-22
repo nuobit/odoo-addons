@@ -545,7 +545,7 @@ msgstr ""
 
 #. module: connector_woocommerce
 #. odoo-python
-#: code:addons/connector_woocommerce/models/sale_order/importer.py:0
+#: code:addons/connector_woocommerce/models/res_partner/import_mapper.py:0
 msgid ""
 "Cannot create the parent partner for %(dir)s: %(value)s because neither "
 "company nor name is set."
@@ -4140,12 +4140,6 @@ msgid ""
 "managed by the server itself (e.g. modification dates, audit trails) which "
 "may differ from the business data timezone when the server is hosted in a "
 "different region."
-msgstr ""
-
-#. module: connector_woocommerce
-#. odoo-python
-#: code:addons/connector_woocommerce/models/sale_order/importer.py:0
-msgid "There are more than one parent partner with the same name %s"
 msgstr ""
 
 #. module: connector_woocommerce

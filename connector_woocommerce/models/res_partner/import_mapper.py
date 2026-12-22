@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
 # Copyright 2025 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl)
 from odoo import _
 from odoo.exceptions import ValidationError
@@ -23,10 +24,11 @@ class WooCommerceResPartnerImportMapper(Component):
             if not name:
                 raise ValidationError(
                     _(
-                        "Cannot create the parent partner for %s: %s because neither "
+                        "Cannot create the parent partner "
+                        "for %(dir)s: %(value)s because neither "
                         "company nor name is set."
                     )
-                    % (record["type"], record)
+                    % {"dir": record["type"], "value": record}
                 )
         return {"name": name}
 
