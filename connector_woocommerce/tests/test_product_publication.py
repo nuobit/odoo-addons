@@ -65,16 +65,16 @@ class TestProductPublication(WooCommerceCase):
         small.action_archive()
         # A variant archived by an older version of website_sale_variant can
         # hold Published: that state is written straight into the database
-        small.flush()
+        self.env.flush_all()
         self.env.cr.execute(
             "UPDATE product_product SET variant_is_published = true WHERE id = %s",
             (small.id,),
         )
-        small.invalidate_cache(["variant_is_published"])
+        small.invalidate_recordset(["variant_is_published"])
         # Code that handles archived records too computes the box without the
         # active test
         self.env.add_to_compute(template._fields["is_published"], template)
-        template.with_context(active_test=False).recompute(["is_published"])
+        template.with_context(active_test=False)._recompute_recordset(["is_published"])
         self.assertFalse(template.is_published)
 
     # What the shop receives
