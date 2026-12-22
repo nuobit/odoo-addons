@@ -1,0 +1,8 @@
+- The arrow opens nothing on a document whose form cannot be saved: the
+  form requires the content and the name and summary of the current
+  version, and the arrow saves the form first. With *Document Page
+  Approval* the three stay empty until a version is approved: while the
+  first change waits for approval, or after it is cancelled. The
+  approval module's own *Change Requests* button fails there the same
+  way. With or without that module, a current version saved with no name
+  or summary, through an import or the API, does the same.
