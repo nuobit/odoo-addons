@@ -799,6 +799,13 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
 
     def test_new_customer_without_a_discount_pricelist_keeps_the_default_one(self):
         self.backend.discount_pricelist_id = False
+        # Odoo's default pricelist depends on the contact's country
+        contact_in_spain = self.env["res.partner"].create(
+            {"name": "WooCommerce contact", "country_id": self.env.ref("base.es").id}
+        )
+        default_pricelist = contact_in_spain.property_product_pricelist
+        # An order in another currency than its pricelist is refused
+        default_pricelist.currency_id = self.env.company.currency_id
         order = self._shop_order(
             30001,
             billing=self._address_block(
@@ -808,14 +815,7 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
         )
         self._import_order(order)
         customer = self._imported_order(order).partner_id
-        # Odoo's default pricelist depends on the contact's country
-        contact_in_spain = self.env["res.partner"].create(
-            {"name": "WooCommerce contact", "country_id": self.env.ref("base.es").id}
-        )
-        self.assertEqual(
-            customer.property_product_pricelist,
-            contact_in_spain.property_product_pricelist,
-        )
+        self.assertEqual(customer.property_product_pricelist, default_pricelist)
 
     def test_new_customer_of_an_order_without_payment_method_keeps_the_default(self):
         default_mode = self.env["account.payment.mode"].create(
@@ -827,8 +827,11 @@ class TestSaleOrderImport(WooCommerceSaleOrderImportCase):
                 ).id,
             }
         )
-        self.env["ir.property"]._set_default(
-            "customer_payment_mode_id", "res.partner", default_mode, self.env.company
+        self.env["ir.default"].set(
+            "res.partner",
+            "customer_payment_mode_id",
+            default_mode.id,
+            company_id=self.env.company.id,
         )
         order = self._shop_order(
             30001,
