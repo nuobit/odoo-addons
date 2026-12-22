@@ -148,7 +148,7 @@ class WooCommerceSaleOrderImporter(Component):
         if binding:
             return _(
                 "The Order {} is already imported " "-> Update not allowed"
-            ).format(binding.woocommerce_idsaleorder)
+            ).format(self.binder_for().unwrap_binding(binding).display_name)
         return res
 
 
