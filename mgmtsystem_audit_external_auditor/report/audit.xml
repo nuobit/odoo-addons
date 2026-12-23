@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <template id="audit_report" inherit_id="mgmtsystem_audit.audit_report">
+        <xpath expr="//t[@t-foreach='doc.auditor_user_ids']" position="after">
+            <t t-foreach="doc.auditor_partner_ids" t-as="auditor">
+                <li><span t-field="auditor.display_name" /></li>
+            </t>
+        </xpath>
+    </template>
+</odoo>
