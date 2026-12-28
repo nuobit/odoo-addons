@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Eric Antones <eantones@nuobit.com>
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 import json
@@ -107,13 +108,14 @@ class SaleOrderImporter(Component):
             # Lot
             tracking_name = adapter.id2dict(line)["Partida"]
             if not tracking_name and product.tracking == "lot":
-                tracking_name = "999"
-
-            domain += [
-                "&",
-                ("product_id", "=", product.id),
-                ("name", "=", tracking_name),
-            ]
+                lot = self.backend_record._find_generic_lot(product)
+                domain += [("id", "in", lot.ids)]
+            else:
+                domain += [
+                    "&",
+                    ("product_id", "=", product.id),
+                    ("name", "=", tracking_name),
+                ]
 
         exporter = self.component(
             usage="direct.batch.exporter", model_name="oxigesti.stock.production.lot"
@@ -179,18 +181,23 @@ class SaleOrderImporter(Component):
                 external_id = binder.to_external(order_line_id)
                 tracking_name = adapter.id2dict(external_id)["Partida"]
 
-                if not tracking_name and move_id.product_id.tracking == "lot":
-                    tracking_name = "999"
-
-                if tracking_name:
+                use_generic_lot = (
+                    not tracking_name and move_id.product_id.tracking == "lot"
+                )
+                if tracking_name or use_generic_lot:
                     Lot = self.env["stock.production.lot"]
-                    lot_id = Lot.search(
-                        [
-                            ("company_id", "=", self.backend_record.company_id.id),
-                            ("product_id", "=", move_id.product_id.id),
-                            ("name", "=", tracking_name),
-                        ]
-                    )
+                    if use_generic_lot:
+                        lot_id = self.backend_record._find_generic_lot(
+                            move_id.product_id
+                        )
+                    else:
+                        lot_id = Lot.search(
+                            [
+                                ("company_id", "=", self.backend_record.company_id.id),
+                                ("product_id", "=", move_id.product_id.id),
+                                ("name", "=", tracking_name),
+                            ]
+                        )
                     picking_type_id = binding.warehouse_id.out_type_id
                     if not lot_id:
                         if not picking_type_id.use_create_lots:
@@ -198,19 +205,28 @@ class SaleOrderImporter(Component):
                                 "The creation of Lot/Serial number is "
                                 "not allowed in this operation type"
                             )
-                        lot_id = Lot.create(
-                            {
-                                "company_id": self.backend_record.company_id.id,
-                                "product_id": move_id.product_id.id,
-                                "name": tracking_name,
-                            }
-                        )
+                        if use_generic_lot:
+                            lot_id = self.backend_record._create_generic_lot(
+                                move_id.product_id
+                            )
+                        else:
+                            lot_id = Lot.create(
+                                {
+                                    "company_id": self.backend_record.company_id.id,
+                                    "product_id": move_id.product_id.id,
+                                    "name": tracking_name,
+                                }
+                            )
                     else:
                         if not picking_type_id.use_existing_lots:
                             raise AssertionError(
                                 "The use of existing Lot/Serial number is "
                                 "not allowed in this operation type"
                             )
+                        # a write with no change still updates the row, and the
+                        # services imported at the same time would clash on it
+                        if use_generic_lot and not lot_id.is_generic:
+                            lot_id.is_generic = True
 
                     move_line_id_d.update(
                         {
