@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="view_move_form_expiry" model="ir.ui.view">
+        <field name="name">stock.production.lot.expiry.required.generic.form</field>
+        <field name="model">stock.production.lot</field>
+        <field
+            name="inherit_id"
+            ref="product_expiry_removal_required.view_move_form_expiry"
+        />
+        <field name="arch" type="xml">
+            <page name="expiration_dates" position="attributes">
+                <attribute
+                    name="attrs"
+                >{'invisible': ['|', ('use_expiration_date', '=', False), ('is_generic', '=', True)]}</attribute>
+            </page>
+            <field name="removal_date" position="attributes">
+                <attribute
+                    name="attrs"
+                >{'required': [('use_expiration_date', '=', True), ('is_generic', '=', False)]}</attribute>
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,1 @@
+from . import test_product_expiry_removal_required_generic_lot
