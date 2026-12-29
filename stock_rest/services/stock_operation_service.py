@@ -1,5 +1,6 @@
 # Copyright 2021 NuoBiT Solutions - Eric Antones <eantones@nuobit.com>
 # Copyright 2021 NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 from odoo import _
@@ -135,7 +136,17 @@ class OperationService(Component):
         # Validate Picking
         if kwargs["validate"]:
             picking_id.action_confirm()
-            picking_id.button_validate()
+            # Odoo asks for a confirmation before moving an expired lot. Nobody can
+            # answer it here, and the products have already been used
+            picking_id.with_context(skip_expired=True).button_validate()
+            if picking_id.state != "done":
+                raise ValidationError(
+                    _(
+                        "The transfer of service %s could not be validated, "
+                        "so nothing has been registered"
+                    )
+                    % kwargs["service_num"]
+                )
         return {"picking_id": picking_id.id}
 
     def _validator_create(self):
