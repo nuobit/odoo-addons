@@ -1,0 +1,28 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* mgmtsystem_audit_external_auditor
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 14.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 08:30+0000\n"
+"PO-Revision-Date: 2026-12-23 08:30+0000\n"
+"Last-Translator: Deniz Gallo <dgallo@nuobit.com>\n"
+"Language-Team: Catalan\n"
+"Language: ca\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: mgmtsystem_audit_external_auditor
+#: model:ir.model.fields,field_description:mgmtsystem_audit_external_auditor.field_mgmtsystem_audit__auditor_partner_ids
+#: model_terms:ir.ui.view,arch_db:mgmtsystem_audit_external_auditor.view_mgmtsystem_audit_form
+msgid "External Auditors"
+msgstr "Auditors externs"
+
+#. module: mgmtsystem_audit_external_auditor
+#: model_terms:ir.ui.view,arch_db:mgmtsystem_audit_external_auditor.view_mgmtsystem_audit_form
+msgid "Name"
+msgstr "Nom"
