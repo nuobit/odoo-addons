@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Eric Antones <eantones@nuobit.com>
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 import datetime
 import logging
@@ -121,6 +122,42 @@ class OxigestiBackend(models.Model):
         help="Minutes to start the synchronization "
         "before(negative)/after(positive) the last one",
     )
+    generic_lot_name = fields.Char(
+        required=True,
+        help="Services that Oxigesti sends without a lot use the generic lot of the "
+        "product. If the product has none, its lot with this name is marked as "
+        "generic, or created when there is no such lot. Changing the name does not "
+        "affect the lots already marked.",
+    )
+
+    # Generic lot methods
+    def _find_generic_lot(self, product):
+        """Find the lot that stands in for the one Oxigesti has not sent.
+
+        There is at most one: ``_check_generic_lot_unique`` refuses a second lot
+        marked as generic and ``_check_unique_lot`` a second one with the name.
+        """
+        self.ensure_one()
+        Lot = self.env["stock.production.lot"].with_context(active_test=False)
+        domain = [
+            ("company_id", "=", self.company_id.id),
+            ("product_id", "=", product.id),
+        ]
+        lot = Lot.search(domain + [("is_generic", "=", True)])
+        if not lot:
+            lot = Lot.search(domain + [("name", "=", self.generic_lot_name)])
+        return lot
+
+    def _create_generic_lot(self, product):
+        self.ensure_one()
+        return self.env["stock.production.lot"].create(
+            {
+                "company_id": self.company_id.id,
+                "product_id": product.id,
+                "name": self.generic_lot_name,
+                "is_generic": True,
+            }
+        )
 
     # Backend data methods
     def import_customers_since(self):

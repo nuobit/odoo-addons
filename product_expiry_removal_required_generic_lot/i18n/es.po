@@ -1,0 +1,27 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* product_expiry_removal_required_generic_lot
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 14.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-24 08:32+0000\n"
+"PO-Revision-Date: 2026-12-24 08:32+0000\n"
+"Last-Translator: Deniz Gallo <dgallo@nuobit.com>\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: product_expiry_removal_required_generic_lot
+#: code:addons/product_expiry_removal_required_generic_lot/models/stock_production_lot.py:0
+#, python-format
+msgid ""
+"Lot %(lot)s of %(product)s is generic and cannot have dates. Leave its "
+"expiration, best before, removal and alert dates empty."
+msgstr ""
+"El lote %(lot)s de %(product)s es genérico y no puede tener fechas. Deja "
+"vacías sus fechas de caducidad, consumo preferente, eliminación y alerta."

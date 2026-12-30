@@ -37,6 +37,7 @@ class TestMssqlConnectionRetryable(TransactionCase):
                 "lang_id": self.env.ref("base.lang_en").id,
                 "tz": "UTC",
                 "chunk_size": 0,
+                "generic_lot_name": "irrelevant",
             }
         )
 

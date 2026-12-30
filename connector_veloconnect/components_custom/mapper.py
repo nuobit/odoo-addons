@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Eric Antones <eantones@nuobit.com>
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 import collections
 import logging
@@ -15,6 +16,7 @@ _logger = logging.getLogger(__name__)
 
 
 class Mapper(AbstractComponent):
+    _name = "generic.mapper.custom"
     _inherit = "base.mapper"
 
     def _apply_with_options(self, map_record):
@@ -108,6 +110,7 @@ class Mapper(AbstractComponent):
 
 
 class BaseChildMapper(AbstractComponent):
+    _name = "generic.map.child.custom"
     _inherit = "base.map.child"
 
     def get_all_items(self, mapper, items, parent, to_attr, options):
@@ -136,7 +139,8 @@ class BaseChildMapper(AbstractComponent):
 
 
 class ImportMapChild(AbstractComponent):
-    _inherit = "base.map.child.import"
+    _name = "generic.map.child.import.custom"
+    _inherit = ["base.map.child.import", "generic.map.child.custom"]
 
     def _child_bind(self, map_record, item_values):
         binder = self.binder_for()
@@ -210,7 +214,8 @@ class ImportMapChild(AbstractComponent):
 
 
 class ExportMapChild(AbstractComponent):
-    _inherit = "base.map.child.export"
+    _name = "generic.map.child.export.custom"
+    _inherit = ["base.map.child.export", "generic.map.child.custom"]
 
     def _child_bind(self, map_record, item_values):
         # TODO: implement this method
@@ -222,7 +227,8 @@ class ExportMapChild(AbstractComponent):
 
 # TODO: create a fix on OCA repo and remove this class
 class ExportMapper(AbstractComponent):
-    _inherit = "base.export.mapper"
+    _name = "generic.export.mapper.custom"
+    _inherit = ["base.export.mapper", "generic.mapper.custom"]
 
     def _map_direct(self, record, from_attr, to_attr):
         """Apply the ``direct`` mappings.
