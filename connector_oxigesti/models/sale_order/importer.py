@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Eric Antones <eantones@nuobit.com>
 # Copyright NuoBiT Solutions - Kilian Niubo <kniubo@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 import json
@@ -219,4 +220,14 @@ class SaleOrderImporter(Component):
                     )
                 move_id.move_line_ids = [(0, False, move_line_id_d)]
 
-            picking_id.button_validate()
+            # Odoo asks for a confirmation before moving an expired lot. Nobody can
+            # answer it here, and the products have already been used
+            picking_id.with_context(skip_expired=True).button_validate()
+            if picking_id.state != "done":
+                raise ValidationError(
+                    _(
+                        "The delivery of service %s could not be validated, "
+                        "so the service has not been imported"
+                    )
+                    % self.external_data["Codigo_Servicio"]
+                )

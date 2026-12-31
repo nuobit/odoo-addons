@@ -1,5 +1,6 @@
 # Copyright NuoBiT Solutions - Eric Antones <eantones@nuobit.com>
 # Copyright NuoBiT Solutions - Frank Cespedes <fcespedes@nuobit.com>
+# Copyright 2026 NuoBiT Solutions SL - Deniz Gallo <dgallo@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl)
 
 from odoo import _, models
@@ -153,7 +154,24 @@ class Picking(models.Model):
                                     move_line, new_picking, quants
                                 )
                             )
-                        new_picking.button_validate()
+                        # Odoo asks for a confirmation before moving an expired lot.
+                        # Nobody can answer it here: the user is asked about the
+                        # transfer being validated, which moves the same lot
+                        new_picking.with_context(skip_expired=True).button_validate()
+                        if new_picking.state != "done":
+                            raise ValidationError(
+                                _(
+                                    "S/N %(serial)s could not be moved from %(source)s "
+                                    "to %(destination)s, so the transfer has not been "
+                                    "validated. Move it with an internal transfer and "
+                                    "try again."
+                                )
+                                % {
+                                    "serial": move_line.lot_id.name,
+                                    "source": quants.location_id.display_name,
+                                    "destination": move_line.location_id.display_name,
+                                }
+                            )
                 else:
                     inventory = self.env["stock.inventory"].create(
                         self._prepare_relocation_inventory_values(move_line)

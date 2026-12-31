@@ -20,3 +20,13 @@ msgstr ""
 #, python-format
 msgid "It's not possible cancel a sale order when it has oxigesti binding"
 msgstr "No es posible cancelar una orden de venta si esta enlazada con Oxigesti"
+
+#. module: connector_oxigesti
+#: code:addons/connector_oxigesti/models/sale_order/importer.py:0
+#, python-format
+msgid ""
+"The delivery of service %s could not be validated, so the service has not "
+"been imported"
+msgstr ""
+"La entrega del servicio %s no se ha podido validar, así que el servicio no "
+"se ha importado"
